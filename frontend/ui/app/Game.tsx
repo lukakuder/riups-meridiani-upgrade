@@ -51,7 +51,7 @@ import styles from './page.module.css';
 import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
-import { QuestionType } from '@/api/types';
+import { QuestionType, type LngLat } from '@/api/types';
 
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
 setWorkerUrl('maplibre-gl-worker.mjs');
@@ -102,7 +102,14 @@ function Game() {
   const [quizResult, setQuizResult] = useState<{ isCorrect: boolean; correctAnswer: string }>();
   const quizQuestion = quizQuestions[quizIndex];
 
+  const [quizCoordinates, setQuizCoordinates] = useState<LngLat | null>(null);
+  const [quizMapFeedback, setQuizMapFeedback] = useState<QuestionFeedback>();
+  const isQuizMapQuestion = quizQuestion?.kind === 'map';
+
   const nextQuizQuestion = () => {
+    clearMap();
+    setQuizCoordinates(null);
+    setQuizMapFeedback(undefined);
     setQuizResult(undefined);
     setQuizIndex((index) => index + 1);
   };
@@ -225,6 +232,15 @@ function Game() {
   };
 
   const selectMapLocation = (data: EuropeMapClickEvent) => {
+    if (isQuizMapQuestion) {
+      if (quizMapFeedback) return;
+      if (selectedMarker.current) {
+        mapRef.current?.remove(selectedMarker.current);
+      }
+      selectedMarker.current = mapRef.current?.addMarker(data.lngLat) ?? null;
+      setQuizCoordinates({ lng: data.lngLat.lng, lat: data.lngLat.lat });
+      return;
+    }
     if (game.phase !== 'started' || isCountryGuess || isAnswerSubmitted || checkingAnswer.current) {
       return;
     }
@@ -235,6 +251,22 @@ function Game() {
     }
     selectedMarker.current = mapRef.current?.addMarker(data.lngLat) ?? null;
     dispatch({ type: 'selectAnswer', coordinates, answer });
+  };
+
+  const answerQuizMapQuestion = async () => {
+    if (quizQuestion?.kind !== 'map' || !quizCoordinates) return;
+
+    const result = await checkQuestionAnswer({ questionId: quizQuestion.id, answer: quizCoordinates });
+
+    const correctLocation = new MapLngLat(result.correctAnswer.lng, result.correctAnswer.lat);
+    if (selectedMarker.current) {
+      mapRef.current?.addDottedLine(selectedMarker.current.getLngLat(), correctLocation);
+    }
+    mapRef.current?.addAnswerMarker(correctLocation);
+
+    setQuizMapFeedback(
+      result.correctness === 'yes' ? 'correct' : result.correctness === 'partially' ? 'close' : 'incorrect',
+    );
   };
 
   const submitAnswer = async (answer: string) => {
@@ -526,7 +558,7 @@ function Game() {
           onLoaded={() => setIsMapLoaded(true)}
         />
       </div>
-      {gameState !== 'started' && (
+      {gameState !== 'started' && !isQuizMapQuestion && (
         <Overlay blur className={styles.mapBlurOverlay}>
           {gameState === 'ready' && !isHelpOpen && (
             <div className={styles.startButton}>
@@ -594,11 +626,12 @@ function Game() {
             label={gameText.quiz.testButton}
             hover
             onClick={async () => {
-              const questions = await getQuizQuestions(QuestionType.CITIES);
-              // Zemljevidna TODO
-              setQuizQuestions(questions.filter((question) => question.kind !== 'map'));
-              setQuizIndex(0);
+              clearMap();
+              setQuizCoordinates(null);
+              setQuizMapFeedback(undefined);
               setQuizResult(undefined);
+              setQuizIndex(0);
+              setQuizQuestions(await getQuizQuestions(QuestionType.CITIES));
             }}
           />
           <AccountControls user={auth.user} onLogin={() => setIsAuthOpen(true)} onLogout={auth.logout} />
@@ -699,6 +732,18 @@ function Game() {
             correctAnswer={quizResult?.correctAnswer}
             placeholder={gameText.textAnswer.placeholder}
             onSubmit={async (answer) => setQuizResult(await checkTextAnswer(quizQuestion.id, answer))}
+            onNext={nextQuizQuestion}
+          />
+        </FloatingPanel>
+      )}
+      {quizQuestion?.kind === 'map' && (
+        <FloatingPanel position="left-center" mobilePosition="bottom-center" priority="high">
+          <QuestionPanel
+            key={`map-${quizQuestion.id}`}
+            question={quizQuestion}
+            selectedAnswer={quizCoordinates ? formatCoordinates(quizCoordinates) : undefined}
+            onSubmit={() => void answerQuizMapQuestion()}
+            feedback={quizMapFeedback}
             onNext={nextQuizQuestion}
           />
         </FloatingPanel>

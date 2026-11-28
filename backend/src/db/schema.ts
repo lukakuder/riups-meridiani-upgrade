@@ -102,18 +102,20 @@ export const countryGuessRounds = pgTable(
 );
 
 export const multipleChoiceQuestions = pgTable("multiple_choice_questions", {
-  id: integer("id").primaryKey(),
+  id: integer("id").primaryKey().generatedByDefaultAsIdentity({ startWith: 100000 }), // da ne povozi
   category: questionCategory("category").notNull(),
   prompt: text("prompt").notNull(),
   options: text("options").array().notNull(),
   answer: text("answer").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "cascade" }),
 });
 
 export const textAnswerQuestions = pgTable("text_answer_questions", {
-  id: integer("id").primaryKey(),
+  id: integer("id").primaryKey().generatedByDefaultAsIdentity({ startWith: 100000 }),
   category: questionCategory("category").notNull(),
   prompt: text("prompt").notNull(),
   answer: text("answer").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "cascade" }),
 });
 
 export type User = typeof users.$inferSelect;
