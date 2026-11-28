@@ -89,12 +89,11 @@ export const gameText = {
       pointsUnit: 'od 1',
     },
   },
-  multipleChoice: {
-    testButton: 'Več odgovorov',
-  },
   textAnswer: {
-    testButton: 'Pisni odgovor',
     placeholder: 'Vpiši odgovor',
+  },
+    quiz: {
+    testButton: 'Test: kviz',
   },
   errors: {
     unknown: 'Prišlo je do napake. Poskusi znova.',

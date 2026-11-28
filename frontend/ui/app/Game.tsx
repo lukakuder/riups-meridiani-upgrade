@@ -48,8 +48,10 @@ import AppLoadingSpinner from './AppLoadingSpinner';
 import AuthDialog from './AuthDialog';
 import PointsAward from './PointsAward';
 import styles from './page.module.css';
-import { checkMultipleChoiceAnswer, getMultipleChoiceQuestions, type MultipleChoiceQuestion } from '@/api/multipleChoiceQuestions';
-import { checkTextAnswer, getTextAnswerQuestions, type TextAnswerQuestion } from '@/api/textAnswerQuestions';
+import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
+import { checkTextAnswer } from '@/api/textAnswerQuestions';
+import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
+import { QuestionType } from '@/api/types';
 
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
 setWorkerUrl('maplibre-gl-worker.mjs');
@@ -95,15 +97,15 @@ function Game() {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
-  const [multipleChoiceQuestions, setMultipleChoiceQuestions] = useState<MultipleChoiceQuestion[]>([]);
-  const [multipleChoiceIndex, setMultipleChoiceIndex] = useState(0);
-  const multipleChoiceQuestion = multipleChoiceQuestions[multipleChoiceIndex];
-  const [multipleChoiceAnswer, setMultipleChoiceAnswer] = useState<string>();
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizResult, setQuizResult] = useState<{ isCorrect: boolean; correctAnswer: string }>();
+  const quizQuestion = quizQuestions[quizIndex];
 
-  const [textQuestions, setTextQuestions] = useState<TextAnswerQuestion[]>([]);
-  const [textIndex, setTextIndex] = useState(0);
-  const [textResult, setTextResult] = useState<{ isCorrect: boolean; correctAnswer: string }>();
-  const textQuestion = textQuestions[textIndex];
+  const nextQuizQuestion = () => {
+    setQuizResult(undefined);
+    setQuizIndex((index) => index + 1);
+  };
 
   const [leaderboardData, setLeaderboardData] = useState<{
     modeId: number;
@@ -589,24 +591,14 @@ function Game() {
           />
           <GameButton
             type="next"
-            label={gameText.multipleChoice.testButton}
+            label={gameText.quiz.testButton}
             hover
             onClick={async () => {
-              setTextQuestions([]);
-              setMultipleChoiceQuestions(await getMultipleChoiceQuestions('cities'));
-              setMultipleChoiceIndex(0);
-              setMultipleChoiceAnswer(undefined);
-            }}
-          />
-          <GameButton
-            type="next"
-            label={gameText.textAnswer.testButton}
-            hover
-            onClick={async () => {
-              setMultipleChoiceQuestions([]);
-              setTextQuestions(await getTextAnswerQuestions('cities'));
-              setTextIndex(0);
-              setTextResult(undefined);
+              const questions = await getQuizQuestions(QuestionType.CITIES);
+              // Zemljevidna TODO
+              setQuizQuestions(questions.filter((question) => question.kind !== 'map'));
+              setQuizIndex(0);
+              setQuizResult(undefined);
             }}
           />
           <AccountControls user={auth.user} onLogin={() => setIsAuthOpen(true)} onLogout={auth.logout} />
@@ -686,36 +678,28 @@ function Game() {
           loadingLabel={<AppLoadingSpinner label={gameText.leaderboard.loadingState} />}
         />
       )}
-      {multipleChoiceQuestion && (
+      {quizQuestion?.kind === 'choice' && (
         <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
           <MultipleChoicePanel
-            key={multipleChoiceQuestion.id}
-            prompt={multipleChoiceQuestion.prompt}
-            options={multipleChoiceQuestion.options}
-            correctAnswer={multipleChoiceAnswer}
-            onSubmit={async (answer) =>
-              setMultipleChoiceAnswer((await checkMultipleChoiceAnswer(multipleChoiceQuestion.id, answer)).correctAnswer)
-            }
-            onNext={() => {
-              setMultipleChoiceAnswer(undefined);
-              setMultipleChoiceIndex((index) => index + 1);
-            }}
+            key={`choice-${quizQuestion.id}`}
+            prompt={quizQuestion.prompt}
+            options={quizQuestion.options}
+            correctAnswer={quizResult?.correctAnswer}
+            onSubmit={async (answer) => setQuizResult(await checkMultipleChoiceAnswer(quizQuestion.id, answer))}
+            onNext={nextQuizQuestion}
           />
         </FloatingPanel>
       )}
-      {textQuestion && (
+      {quizQuestion?.kind === 'text' && (
         <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
           <TextAnswerPanel
-            key={textQuestion.id}
-            prompt={textQuestion.prompt}
-            isCorrect={textResult?.isCorrect}
-            correctAnswer={textResult?.correctAnswer}
+            key={`text-${quizQuestion.id}`}
+            prompt={quizQuestion.prompt}
+            isCorrect={quizResult?.isCorrect}
+            correctAnswer={quizResult?.correctAnswer}
             placeholder={gameText.textAnswer.placeholder}
-            onSubmit={async (answer) => setTextResult(await checkTextAnswer(textQuestion.id, answer))}
-            onNext={() => {
-              setTextResult(undefined);
-              setTextIndex((index) => index + 1);
-            }}
+            onSubmit={async (answer) => setQuizResult(await checkTextAnswer(quizQuestion.id, answer))}
+            onNext={nextQuizQuestion}
           />
         </FloatingPanel>
       )}
