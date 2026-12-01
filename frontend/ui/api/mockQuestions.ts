@@ -7,8 +7,9 @@ import type {
   QuestionAnswerFeedback,
 } from "./types";
 import {
+  countryGeometry,
   isInsideCountry,
-  nearestCountryBoundaryDistance,
+  nearestCountryBoundaryPoint,
 } from "./countryShapes";
 
 type MockQuestion = Question & {
@@ -20,7 +21,7 @@ type MockQuestion = Question & {
 const MOCK_QUESTIONS: readonly MockQuestion[] = [
   {
     id: 101,
-    type: QuestionType.CITIES,
+    type: QuestionType.CAPITALS,
     prompt: "Katero mesto je glavno mesto Francije?",
     hint: "Išči na severu Francije, v bližini reke Sene.",
     fact: "V Parizu se nahajata Eifflov stolp in muzej Louvre.",
@@ -30,7 +31,7 @@ const MOCK_QUESTIONS: readonly MockQuestion[] = [
   },
   {
     id: 102,
-    type: QuestionType.CITIES,
+    type: QuestionType.CAPITALS,
     prompt: "Katero mesto je glavno mesto Madžarske?",
     hint: "Išči ob reki Donavi v osrednji Evropi.",
     fact: "Budim in Pešta sta se leta 1873 združila v eno mesto.",
@@ -40,7 +41,7 @@ const MOCK_QUESTIONS: readonly MockQuestion[] = [
   },
   {
     id: 103,
-    type: QuestionType.CITIES,
+    type: QuestionType.CAPITALS,
     prompt: "Katero mesto je glavno mesto Slovenije?",
     hint: "Išči med Alpami in Jadranskim morjem.",
     fact: "Ljubljanski zmaj je eden najbolj prepoznavnih simbolov mesta.",
@@ -91,6 +92,8 @@ const MOCK_LEADERBOARDS: Record<number, LeaderboardEntry[]> = {
     { name: "Atlas", score: 70, rank: 2 },
     { name: "Wayfinder", score: 50, rank: 3 },
   ],
+  4: [],
+  5: [],
 };
 
 const distanceInKilometers = (first: LngLat, second: LngLat) => {
@@ -145,23 +148,33 @@ export const checkMockQuestionAnswer = async ({
     throw new RangeError(`Testno vprašanje ${questionId} ne obstaja.`);
   }
 
+  const locationName = question.locationName ?? question.prompt;
+
   if (question.type === QuestionType.COUNTRIES && question.country) {
+    const shape = {
+      correctAnswer: question.correctAnswer,
+      locationName,
+      geometry: countryGeometry(question.country),
+    };
+
     if (isInsideCountry(answer, question.country)) {
       return {
-        correctAnswer: question.correctAnswer,
+        ...shape,
+        nearestPoint: answer,
         distanceKm: 0,
         correctness: "yes",
         points: MAX_POINTS,
       };
     }
 
-    const distanceKm = nearestCountryBoundaryDistance(
+    const { distanceKm, point } = nearestCountryBoundaryPoint(
       answer,
       question.country,
     );
 
     return {
-      correctAnswer: question.correctAnswer,
+      ...shape,
+      nearestPoint: point,
       distanceKm,
       correctness: correctnessForDistance(distanceKm),
       points: pointsForDistance(distanceKm),
@@ -175,6 +188,12 @@ export const checkMockQuestionAnswer = async ({
 
   return {
     correctAnswer: question.correctAnswer,
+    locationName,
+    geometry: {
+      type: "Point",
+      coordinates: [question.correctAnswer.lng, question.correctAnswer.lat],
+    },
+    nearestPoint: question.correctAnswer,
     distanceKm,
     correctness: correctnessForDistance(distanceKm),
     points: pointsForDistance(distanceKm),

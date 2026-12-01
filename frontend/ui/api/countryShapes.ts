@@ -76,11 +76,16 @@ const distanceInKilometers = (a: LngLat, b: LngLat): number => {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 };
 
-export const nearestCountryBoundaryDistance = (
+export const countryGeometry = (country: string): Geometry => ({
+  type: "MultiPolygon",
+  coordinates: countryPolygons(country),
+});
+
+export const nearestCountryBoundaryPoint = (
   point: LngLat,
   country: string
-): number => {
-  let nearest = Infinity;
+): { distanceKm: number; point: LngLat } => {
+  let nearest = { distanceKm: Infinity, point };
 
   for (const polygon of countryPolygons(country)) {
     for (const ring of polygon) {
@@ -103,10 +108,11 @@ export const nearestCountryBoundaryDistance = (
             lat: latA + (latB - latA) * t,
           };
 
-          nearest = Math.min(
-            nearest,
-            distanceInKilometers(point, candidate)
-          );
+          const distanceKm = distanceInKilometers(point, candidate);
+
+          if (distanceKm < nearest.distanceKm) {
+            nearest = { distanceKm, point: candidate };
+          }
         }
       }
     }

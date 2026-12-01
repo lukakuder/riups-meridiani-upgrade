@@ -11,10 +11,20 @@ export const gameText = {
       description: 'Razišči glavna mesta Evrope.',
       icon: '🏙️',
     },
+    cities: {
+      name: 'Mesta',
+      description: 'Poišči glavna in druga mesta po Evropi.',
+      icon: '🏘️',
+    },
     countriesAndRegions: {
       name: 'Države in regije',
       description: 'Odkrij države in njihove regije.',
       icon: '🗺️',
+    },
+    rivers: {
+      name: 'Reke',
+      description: 'Poišči evropske reke.',
+      icon: '🌊',
     },
     guessCountry: {
       name: 'Ugotovi državo',

@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
   doublePrecision,
+  index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -11,6 +13,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import type { Geometry } from "geojson";
 
 export const users = pgTable(
   "users",
@@ -46,6 +49,38 @@ export const questionCategory = pgEnum("question_category", [
   "guess_country",
 ]);
 
+// Objekt na zemljevidu, na katerega se lahko sklicuje več vprašanj
+export const geoObjects = pgTable("geo_objects", {
+  // Berljiva stalna oznaka, ki jo določi seed, npr. "ljubljana"
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  // GeoJSON geometrija v WGS 84, koordinate v vrstnem redu [lng, lat]
+  geometry: jsonb("geometry").$type<Geometry>().notNull(),
+});
+
+export const categories = pgTable("categories", {
+  id: text("id").primaryKey(),
+  // Skupina kategorije; besedilo namesto enuma, da je nove skupine preprosto dodati
+  kind: text("kind").$type<"type" | "region">().notNull(),
+  name: text("name").notNull(),
+});
+
+export const geoObjectCategories = pgTable(
+  "geo_object_categories",
+  {
+    geoObjectId: text("geo_object_id")
+      .notNull()
+      .references(() => geoObjects.id, { onDelete: "cascade" }),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.geoObjectId, t.categoryId] }),
+    index("geo_object_categories_category_idx").on(t.categoryId),
+  ],
+);
+
 export const questions = pgTable("questions", {
   // Brez samodejnega štetja, ker seed določi stalne številke vprašanj
   id: integer("id").primaryKey(),
@@ -60,6 +95,8 @@ export const questions = pgTable("questions", {
   lat: doublePrecision("lat").notNull(),
   // Ime v europe.geo.json, nastavljeno samo, ko je odgovor država
   country: text("country"),
+  // Zaenkrat neobvezno, ker ga v obstoječi bazi napolni šele seed po migraciji
+  geoObjectId: text("geo_object_id").references(() => geoObjects.id),
 });
 
 export const guessCountries = pgTable("guess_countries", {
@@ -121,5 +158,6 @@ export type NewUser = typeof users.$inferInsert;
 export type Question = typeof questions.$inferSelect;
 export type NewQuestion = typeof questions.$inferInsert;
 export type NewGuessCountry = typeof guessCountries.$inferInsert;
+export type NewGeoObject = typeof geoObjects.$inferInsert;
 export type NewMultipleChoiceQuestion = typeof multipleChoiceQuestions.$inferInsert;
 export type NewTextAnswerQuestion = typeof textAnswerQuestions.$inferInsert;

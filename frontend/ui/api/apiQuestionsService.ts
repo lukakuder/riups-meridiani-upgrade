@@ -18,6 +18,11 @@ const isLngLat = (value: unknown): value is LngLat =>
   typeof value.lat === 'number' &&
   Number.isFinite(value.lat);
 
+const isGeometry = (value: unknown): value is QuestionAnswerFeedback['geometry'] =>
+  isRecord(value) &&
+  typeof value.type === 'string' &&
+  (Array.isArray(value.coordinates) || Array.isArray(value.geometries));
+
 const isCorrectness = (value: unknown): value is QuestionAnswerFeedback['correctness'] =>
   value === 'yes' || value === 'no' || value === 'partially';
 
@@ -55,7 +60,10 @@ export const checkQuestionAnswer = async (
     typeof data.points !== 'number' ||
     !Number.isFinite(data.points) ||
     typeof data.distanceKm !== 'number' ||
-    !Number.isFinite(data.distanceKm)
+    !Number.isFinite(data.distanceKm) ||
+    typeof data.locationName !== 'string' ||
+    !isGeometry(data.geometry) ||
+    !isLngLat(data.nearestPoint)
   ) {
     throw new TypeError('Invalid question answer feedback returned by the API');
   }
@@ -65,6 +73,9 @@ export const checkQuestionAnswer = async (
     correctness: data.correctness,
     points: data.points,
     distanceKm: data.distanceKm,
+    locationName: data.locationName,
+    geometry: data.geometry,
+    nearestPoint: data.nearestPoint,
   };
 };
 

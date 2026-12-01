@@ -257,19 +257,25 @@ function Game() {
       });
     if (requestId !== answerRequestId.current) return;
 
-  const correctLocation = new MapLngLat(
-    result.correctAnswer.lng,
-    result.correctAnswer.lat,
-  );
-
   const guessedLocation = selectedMarker.current?.getLngLat();
+  // Pri točki pokažemo pin, pri črti ali območju pa obliko in podatke ob njej najbližji točki
+  const isShape = result.geometry.type !== 'Point';
+  const answerPoint = isShape ? result.nearestPoint : result.correctAnswer;
+  const answerLocation = new MapLngLat(answerPoint.lng, answerPoint.lat);
 
-  if (guessedLocation) {
-    mapRef.current?.addDottedLine(guessedLocation, correctLocation);
+  if (isShape) {
+    mapRef.current?.showAnswerShape(result.geometry, answerLocation);
   }
 
-  mapRef.current?.showAnswerLocation(correctLocation);
-  mapRef.current?.addAnswerMarker(correctLocation);
+  // Pri kliku znotraj območja je razdalja 0 in črte ni
+  if (guessedLocation && (!isShape || result.distanceKm > 0)) {
+    mapRef.current?.addDottedLine(guessedLocation, answerLocation);
+  }
+
+  if (!isShape) {
+    mapRef.current?.showAnswerLocation(answerLocation);
+    mapRef.current?.addAnswerMarker(answerLocation);
+  }
 
   const distance = result.distanceKm;
 
@@ -278,13 +284,9 @@ function Game() {
       ? `${Math.round(distance * 1000)} m`
       : `${Math.round(distance)} km`;
 
-  const locationName =
-    currentQuestion.locationName ??
-    currentQuestion.prompt.replace(/^Poišči\s+/i, '').trim();
-
   mapRef.current?.addAnswerPopup(
-    correctLocation,
-    locationName,
+    answerLocation,
+    result.locationName,
     currentQuestion.fact,
     distanceLabel,
     result.correctness === 'yes'
@@ -593,7 +595,7 @@ function Game() {
             hover
             onClick={async () => {
               setTextQuestions([]);
-              setMultipleChoiceQuestions(await getMultipleChoiceQuestions('cities'));
+              setMultipleChoiceQuestions(await getMultipleChoiceQuestions('capitals'));
               setMultipleChoiceIndex(0);
               setMultipleChoiceAnswer(undefined);
             }}
@@ -604,7 +606,7 @@ function Game() {
             hover
             onClick={async () => {
               setMultipleChoiceQuestions([]);
-              setTextQuestions(await getTextAnswerQuestions('cities'));
+              setTextQuestions(await getTextAnswerQuestions('capitals'));
               setTextIndex(0);
               setTextResult(undefined);
             }}
