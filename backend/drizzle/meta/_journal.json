@@ -36,6 +36,13 @@
       "when": 1795712415220,
       "tag": "0004_text_answer_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796034234707,
+      "tag": "0005_geo_objects",
+      "breakpoints": true
     }
   ]
 }

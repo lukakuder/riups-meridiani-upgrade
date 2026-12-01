@@ -12,6 +12,7 @@ import {
   type ExpressionSpecification,
 } from 'maplibre-gl';
 import styles from './EuropeMap.module.css';
+import { choosePopupPlacement, type ScreenPoint } from './popupPlacement';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Position } from 'geojson';
 
@@ -105,6 +106,88 @@ const getCountryColor = (country: unknown) =>
 
 const ANSWER_LINE_SOURCE = 'answer-connector-source';
 const ANSWER_LINE_LAYER = 'answer-connector-layer';
+const ANSWER_SHAPE_SOURCE = 'answer-shape-source';
+const ANSWER_SHAPE_FILL_LAYER = 'answer-shape-fill';
+const ANSWER_SHAPE_LINE_LAYER = 'answer-shape-line';
+// Ena barva za vse oblike, da izstopajo tudi na obarvanih državah
+const ANSWER_SHAPE_COLOR = '#bd2678';
+
+const removeAnswerShape = (map: MapGL) => {
+  for (const layer of [ANSWER_SHAPE_FILL_LAYER, ANSWER_SHAPE_LINE_LAYER]) {
+    if (map.getLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  }
+  if (map.getSource(ANSWER_SHAPE_SOURCE)) {
+    map.removeSource(ANSWER_SHAPE_SOURCE);
+  }
+};
+
+// Vse črte oblike, pri območjih so to obrisi
+const geometryLines = (geometry: Geometry): Position[][] => {
+  switch (geometry.type) {
+    case 'LineString':
+      return [geometry.coordinates];
+    case 'MultiLineString':
+    case 'Polygon':
+      return geometry.coordinates;
+    case 'MultiPolygon':
+      return geometry.coordinates.flat();
+    case 'GeometryCollection':
+      return geometry.geometries.flatMap(geometryLines);
+    default:
+      return [];
+  }
+};
+
+// Piksli glede na sredino globusa po premiku. map.project tu ne zadošča, ker se zemljevid še premika.
+const globeProjection = (center: LngLat, zoom: number, viewportHeight: number) => {
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+  const centerLat = radians(center.lat);
+  const radius = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos(centerLat));
+  // Oddaljenost kamere pri privzetem vidnem kotu MapLibre
+  const cameraDistance = viewportHeight * 1.5;
+
+  return ([lng, lat]: Position): ScreenPoint => {
+    const phi = radians(lat);
+    const lambda = radians(lng - center.lng);
+    const depth =
+      radius * (1 - Math.sin(centerLat) * Math.sin(phi) - Math.cos(centerLat) * Math.cos(phi) * Math.cos(lambda));
+    const scale = (radius * cameraDistance) / (cameraDistance + depth);
+
+    return [
+      scale * Math.cos(phi) * Math.sin(lambda),
+      -scale * (Math.cos(centerLat) * Math.sin(phi) - Math.sin(centerLat) * Math.cos(phi) * Math.cos(lambda)),
+    ];
+  };
+};
+
+type AnswerShape = {
+  geometry: Geometry;
+  // Povečava, na katero se zemljevid premakne ob prikazu
+  zoom: number;
+  guess?: LngLat;
+};
+
+const answerPopupPlacement = (map: MapGL, card: HTMLElement, shape: AnswerShape, focus: LngLat) => {
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  const toScreen = globeProjection(focus, shape.zoom, height);
+
+  // Velikost okvirčka poznamo šele, ko je v dokumentu
+  card.style.position = 'absolute';
+  card.style.visibility = 'hidden';
+  map.getContainer().append(card);
+  const popup = { width: card.offsetWidth, height: card.offsetHeight };
+  card.remove();
+  card.removeAttribute('style');
+
+  return choosePopupPlacement({
+    shape: geometryLines(shape.geometry).map((line) => line.map(toScreen)),
+    guess: shape.guess ? toScreen([shape.guess.lng, shape.guess.lat]) : [0, 0],
+    popup,
+    viewport: { width, height },
+  });
+};
 
 export interface EuropeMapRefHandle {
   remove: (r: Marker | Popup) => void;
@@ -113,6 +196,8 @@ export interface EuropeMapRefHandle {
   clear: () => void;
   highlightCountries: (countries: string[] | null) => void;
   showAnswerLocation: (lngLat: LngLat) => void;
+  // Nariše črto ali območje pravilnega odgovora. Kliči pred ostalimi add* metodami, da prevzamejo njegovo barvo.
+  showAnswerShape: (geometry: Geometry, focus: LngLat) => void;
   addDottedLine: (start: LngLat, end: LngLat) => void;
 
   addAnswerMarker: (lngLat: LngLat) => Marker | null;
@@ -355,8 +440,14 @@ const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
   const handlersRef = useRef({ onClick, onLoaded });
   const geojsonRef = useRef(geojson);
   const answerColorRef = useRef('#daa208');
+  const answerShapeRef = useRef<AnswerShape | null>(null);
 
   const getAnswerColor = (lngLat: LngLat) => {
+    if (mapInstance.current?.getSource(ANSWER_SHAPE_SOURCE)) {
+      answerColorRef.current = ANSWER_SHAPE_COLOR;
+      return ANSWER_SHAPE_COLOR;
+    }
+
     const feature = geojsonRef.current.features.find((feature) =>
       containsPoint(feature, lngLat),
     );
@@ -427,6 +518,10 @@ const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
         if (map?.getSource(ANSWER_LINE_SOURCE)) {
           map.removeSource(ANSWER_LINE_SOURCE);
         }
+        if (map) {
+          removeAnswerShape(map);
+        }
+        answerShapeRef.current = null;
 
         if (map?.getLayer('highlight-fill')) {
           map.setFilter('highlight-fill', NOTHING_FILTER);
@@ -464,10 +559,57 @@ const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
           duration: 650,
         });
       },
+      showAnswerShape: (geometry, focus) => {
+        const map = mapInstance.current;
+        if (!map?.getLayer('highlight-fill')) return;
+
+        removeAnswerShape(map);
+
+        const shape: Feature<Geometry, GeoJsonProperties> = { type: 'Feature', properties: {}, geometry };
+        map.addSource(ANSWER_SHAPE_SOURCE, { type: 'geojson', data: shape });
+
+        map.addLayer({
+          id: ANSWER_SHAPE_FILL_LAYER,
+          type: 'fill',
+          source: ANSWER_SHAPE_SOURCE,
+          // Brez filtra bi MapLibre zapolnil tudi črte
+          filter: ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false],
+          paint: {
+            'fill-color': ANSWER_SHAPE_COLOR,
+            'fill-opacity': 0.25,
+          },
+        });
+
+        map.addLayer({
+          id: ANSWER_SHAPE_LINE_LAYER,
+          type: 'line',
+          source: ANSWER_SHAPE_SOURCE,
+          layout: {
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': ANSWER_SHAPE_COLOR,
+            'line-width': ['match', ['geometry-type'], ['LineString', 'MultiLineString'], 5, 3],
+          },
+        });
+
+        const zoom = Math.min(map.getZoom() + 0.45, 6);
+        answerShapeRef.current = { geometry, zoom };
+
+        map.easeTo({
+          center: focus,
+          zoom,
+          duration: 650,
+        });
+      },
       addDottedLine: (start, end) => {
         const map = mapInstance.current;
         if (!map) return;
         const answerColor = getAnswerColor(end);
+        if (answerShapeRef.current) {
+          answerShapeRef.current.guess = start;
+        }
 
         if (map.getLayer(ANSWER_LINE_LAYER)) {
           map.removeLayer(ANSWER_LINE_LAYER);
@@ -562,12 +704,16 @@ const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
 
         card.append(header, eyebrow, factText);
 
+        // Pri točki je okvirček vedno desno, pri črti ali območju pa tam, kjer najmanj zakriva
+        const shape = answerShapeRef.current;
+        const placement = shape ? answerPopupPlacement(map, card, shape, lngLat) : null;
+
         const popup = new Popup({
           closeButton: false,
           closeOnClick: false,
           closeOnMove: false,
-          anchor: 'left',
-          offset: [14, 0],
+          anchor: placement?.anchor ?? 'left',
+          offset: placement?.offset ?? [14, 0],
           maxWidth: '340px',
           className: styles.answerPopupRoot,
         })

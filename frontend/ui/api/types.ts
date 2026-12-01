@@ -56,6 +56,10 @@ export interface QuestionAnswerFeedback {
   correctness: 'yes' | 'no' | 'partially';
   points: number;
   distanceKm: number;
+  locationName: string;
+  geometry: Geometry;
+  // Točka na geometriji, ki je najbližje odgovoru
+  nearestPoint: LngLat;
 }
 
 export interface CountryGuessQuestion extends Question {
@@ -96,8 +100,10 @@ export interface CountryGuessResult {
 }
 
 export enum QuestionType {
-  COUNTRIES = 'countries',
+  CAPITALS = 'capitals',
   CITIES = 'cities',
+  COUNTRIES = 'countries',
+  RIVERS = 'rivers',
 }
 
 export type GeoJsonPosition = Position;
