@@ -11,7 +11,7 @@ import {
   type LngLat,
   type ExpressionSpecification,
 } from 'maplibre-gl';
-import styles from './EuropeMap.module.css';
+import styles from './WorldMap.module.css';
 import { choosePopupPlacement, type ScreenPoint } from './popupPlacement';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Position } from 'geojson';
@@ -189,7 +189,7 @@ const answerPopupPlacement = (map: MapGL, card: HTMLElement, shape: AnswerShape,
   });
 };
 
-export interface EuropeMapRefHandle {
+export interface WorldMapRefHandle {
   remove: (r: Marker | Popup) => void;
   addMarker: (lngLat: LngLat) => Marker | null;
   addPopup: (lngLat: LngLat, content: string) => Popup | null;
@@ -210,30 +210,30 @@ export interface EuropeMapRefHandle {
   ) => Popup | null;
 }
 
-export type EuropeMapClickEvent = {
+export type WorldMapClickEvent = {
   country?: string;
   city?: string;
   point: Point;
   lngLat: LngLat;
 };
 
-export type EuropeMapDisplay = {
+export type WorldMapDisplay = {
   country?: boolean;
   city?: boolean;
   navigation?: boolean;
 };
 
 type MapProps = {
-  display?: EuropeMapDisplay;
+  display?: WorldMapDisplay;
   geojson: FeatureCollection<Geometry, GeoJsonProperties>;
 
   onLoaded?: () => void;
-  onClick?: (data: EuropeMapClickEvent) => void;
+  onClick?: (data: WorldMapClickEvent) => void;
 };
 
-export type EuropeMapProps = MapProps &
+export type WorldMapProps = MapProps &
   Omit<React.ComponentProps<'div'>, keyof MapProps | 'ref'> & {
-    ref?: React.Ref<EuropeMapRefHandle>;
+    ref?: React.Ref<WorldMapRefHandle>;
   };
 
 const updateSymbolVisibility = (map: MapGL, layer: LayerSpecification) => {
@@ -430,7 +430,7 @@ const createMap = (
   return map;
 };
 
-const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
+const WorldMap = ({ ref, ...props }: WorldMapProps) => {
   const { display, geojson, onClick, onLoaded, ...rest } = props;
 
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -793,4 +793,4 @@ const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
   return <div {...rest} ref={mapContainer} />;
 };
 
-export default EuropeMap;
+export default WorldMap;
