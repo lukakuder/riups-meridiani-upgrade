@@ -10,9 +10,7 @@ import { islands } from "./geoObjects/islands.js";
 import { lakes } from "./geoObjects/lakes.js";
 import { rivers } from "./geoObjects/rivers.js";
 
-// Države imajo obris iz europe.geo.json. Ostali objekti (razen testne črte za Savo)
-// imajo za zdaj samo približno točko, prave oblike (reke, gorstva, morja ...) pridejo kasneje.
-// Regija "slovenia" pomeni, da vsaj del objekta leži v Sloveniji ali ob njej.
+// Države imajo obris iz world-countries.geo.json.
 export const seedGeoObjects: (NewGeoObject & { categories: Category[] })[] = [
   ...countries,
   ...capitals,

@@ -1,13 +1,13 @@
 import { notInArray, sql } from "drizzle-orm";
 import { db, pool } from "./index.js";
 import {
-  categories,
-  geoObjectCategories,
-  geoObjects,
-  guessCountries,
-  questions,
-  multipleChoiceQuestions,
-  textAnswerQuestions,
+  categories as categoriesTable,
+  geoObjectCategories as geoObjectCategoriesTable,
+  geoObjects as geoObjectsTable,
+  guessCountries as guessCountriesTable,
+  questions as questionsTable,
+  multipleChoiceQuestions as multipleChoiceQuestionsTable,
+  textAnswerQuestions as textAnswerQuestionsTable,
 } from "./schema.js";
 import { categories } from "./data/categories.js";
 import { seedGeoObjects } from "./data/geoObjects.js";
@@ -21,31 +21,31 @@ try {
   await db.transaction(async (tx) => {
     // Kategorije in objekti morajo obstajati, preden se vprašanja sklicujejo nanje
     await tx
-      .insert(categories)
+      .insert(categoriesTable)
       .values([...categories])
       .onConflictDoUpdate({
-        target: categories.id,
+        target: categoriesTable.id,
         set: { kind: sql`excluded.kind`, name: sql`excluded.name` },
       });
     await tx
-      .insert(geoObjects)
+      .insert(geoObjectsTable)
       .values(seedGeoObjects.map(({ id, name, geometry }) => ({ id, name, geometry })))
       .onConflictDoUpdate({
-        target: geoObjects.id,
+        target: geoObjectsTable.id,
         set: { name: sql`excluded.name`, geometry: sql`excluded.geometry` },
       });
 
-    await tx.delete(questions).where(
+    await tx.delete(questionsTable).where(
       notInArray(
-        questions.id,
+        questionsTable.id,
         seedQuestions.map(({ id }) => id),
       ),
     );
     await tx
-      .insert(questions)
+      .insert(questionsTable)
       .values(seedQuestions)
       .onConflictDoUpdate({
-        target: questions.id,
+        target: questionsTable.id,
         set: {
           category: sql`excluded.category`,
           prompt: sql`excluded.prompt`,
@@ -60,22 +60,22 @@ try {
       });
 
     // Šele zdaj, ko nanje ne kaže nobeno vprašanje več, odstrani odvečne objekte in kategorije
-    await tx.delete(geoObjects).where(
+    await tx.delete(geoObjectsTable).where(
       notInArray(
-        geoObjects.id,
+        geoObjectsTable.id,
         seedGeoObjects.map(({ id }) => id),
       ),
     );
-    await tx.delete(categories).where(
+    await tx.delete(categoriesTable).where(
       notInArray(
-        categories.id,
+        categoriesTable.id,
         categories.map(({ id }) => id),
       ),
     );
     // Povezave vsakič zapiše na novo, da se ujemajo s seznamom
-    await tx.delete(geoObjectCategories);
+    await tx.delete(geoObjectCategoriesTable);
     await tx
-      .insert(geoObjectCategories)
+      .insert(geoObjectCategoriesTable)
       .values(
         seedGeoObjects.flatMap(({ id, categories: categoryIds }) =>
           categoryIds.map((categoryId) => ({ geoObjectId: id, categoryId })),
@@ -83,17 +83,17 @@ try {
       );
 
 
-    await tx.delete(guessCountries).where(
+    await tx.delete(guessCountriesTable).where(
       notInArray(
-        guessCountries.id,
+        guessCountriesTable.id,
         seedGuessCountries.map(({ id }) => id),
       ),
     );
     await tx
-      .insert(guessCountries)
+      .insert(guessCountriesTable)
       .values(seedGuessCountries)
       .onConflictDoUpdate({
-        target: guessCountries.id,
+        target: guessCountriesTable.id,
         set: {
           name: sql`excluded.name`,
           mapCountries: sql`excluded.map_countries`,
@@ -101,17 +101,17 @@ try {
         },
       });
 
-    await tx.delete(multipleChoiceQuestions).where(
+    await tx.delete(multipleChoiceQuestionsTable).where(
       notInArray(
-        multipleChoiceQuestions.id,
+        multipleChoiceQuestionsTable.id,
         seedMultipleChoiceQuestions.map(({ id }) => id),
       ),
     );
     await tx
-      .insert(multipleChoiceQuestions)
+      .insert(multipleChoiceQuestionsTable)
       .values(seedMultipleChoiceQuestions)
       .onConflictDoUpdate({
-        target: multipleChoiceQuestions.id,
+        target: multipleChoiceQuestionsTable.id,
         set: {
           category: sql`excluded.category`,
           prompt: sql`excluded.prompt`,
@@ -120,17 +120,17 @@ try {
         },
       }
     );
-    await tx.delete(textAnswerQuestions).where(
+    await tx.delete(textAnswerQuestionsTable).where(
       notInArray(
-        textAnswerQuestions.id,
+        textAnswerQuestionsTable.id,
         seedTextAnswerQuestions.map(({ id }) => id),
       ),
     );
     await tx
-      .insert(textAnswerQuestions)
+      .insert(textAnswerQuestionsTable)
       .values(seedTextAnswerQuestions)
       .onConflictDoUpdate({
-        target: textAnswerQuestions.id,
+        target: textAnswerQuestionsTable.id,
         set: {
           category: sql`excluded.category`,
           prompt: sql`excluded.prompt`,
@@ -140,9 +140,9 @@ try {
   });
     
 
-  const count = await db.$count(questions);
-  const countryCount = await db.$count(guessCountries);
-  const objectCount = await db.$count(geoObjects);
+  const count = await db.$count(questionsTable);
+  const countryCount = await db.$count(guessCountriesTable);
+  const objectCount = await db.$count(geoObjectsTable);
   console.log(
     `Seed uspešen, vprašanj v bazi: ${count}, držav za ugibanje: ${countryCount}, geografskih objektov: ${objectCount}`,
   );

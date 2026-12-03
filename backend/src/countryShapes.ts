@@ -10,7 +10,7 @@ interface GeoData {
 }
 
 const geoData: GeoData = JSON.parse(
-  readFileSync(new URL("./data/europe.geo.json", import.meta.url), "utf8"),
+  readFileSync(new URL("db/data/geojson/world-countries.geo.json", import.meta.url), "utf8"),
 );
 
 const shapes = new Map<string, Position[][][]>();
@@ -24,7 +24,7 @@ for (const { properties, geometry } of geoData.features) {
 export const countryGeometry = (country: string): Polygon | MultiPolygon => {
   const polygons = shapes.get(country);
   if (!polygons) {
-    throw new Error(`Država ${country} nima obrisa v europe.geo.json`);
+    throw new Error(`Država ${country} nima obrisa v world-countries.geo.json`);
   }
   return polygons.length === 1
     ? { type: "Polygon", coordinates: polygons[0] }
