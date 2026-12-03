@@ -1,4 +1,4 @@
-import type { NewTextAnswerQuestion } from "./schema.js";
+import type { NewTextAnswerQuestion } from "../schema.js";
 
 export const seedTextAnswerQuestions: NewTextAnswerQuestion[] = [
   { id: 1, category: "capitals", prompt: "Katero je glavno mesto Francije?", answer: "Pariz" },
