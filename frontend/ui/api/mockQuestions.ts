@@ -11,12 +11,15 @@ import {
   isInsideCountry,
   nearestCountryBoundaryPoint,
 } from "./countryShapes";
+import { loadGeoLayer } from "@/stores/geoJsonDataStore";
 
 type MockQuestion = Question & {
   type: QuestionType;
   correctAnswer: LngLat;
   country?: string;
 };
+
+const { features } = await loadGeoLayer('countries');
 
 const MOCK_QUESTIONS: readonly MockQuestion[] = [
   {
@@ -154,10 +157,10 @@ export const checkMockQuestionAnswer = async ({
     const shape = {
       correctAnswer: question.correctAnswer,
       locationName,
-      geometry: countryGeometry(question.country),
+      geometry: countryGeometry(question.country, features),
     };
 
-    if (isInsideCountry(answer, question.country)) {
+    if (isInsideCountry(answer, question.country, features)) {
       return {
         ...shape,
         nearestPoint: answer,
@@ -170,6 +173,7 @@ export const checkMockQuestionAnswer = async ({
     const { distanceKm, point } = nearestCountryBoundaryPoint(
       answer,
       question.country,
+      features
     );
 
     return {

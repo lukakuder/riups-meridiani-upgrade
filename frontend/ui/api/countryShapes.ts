@@ -1,16 +1,14 @@
-
 import type { Geometry, Position } from "geojson";
-import type { LngLat } from "./types";
+import type { GeoJsonFeature, LngLat } from "./types";
 
 type Ring = Position[];
 type Polygon = Ring[];
 
-const countryPolygons = (country: string): Polygon[] => {
+const countryPolygons = (country: string, features: GeoJsonFeature[]): Polygon[] => {
   const normalizedCountry = country.includes("Cyprus") ? "Cyprus" : country;
-
   const polygons: Polygon[] = [];
 
-  for (const feature of europeGeoData.features) {
+  for (const feature of features) {
     const featureCountry = feature.properties?.country;
 
     if (
@@ -55,8 +53,8 @@ const isInsideRing = (point: LngLat, ring: Ring): boolean => {
   return inside;
 };
 
-export const isInsideCountry = (point: LngLat, country: string): boolean =>
-  countryPolygons(country).some(([outer, ...holes]) =>
+export const isInsideCountry = (point: LngLat, country: string, features: GeoJsonFeature[]): boolean =>
+  countryPolygons(country, features).some(([outer, ...holes]) =>
     isInsideRing(point, outer) &&
     !holes.some((hole) => isInsideRing(point, hole))
   );
@@ -75,18 +73,19 @@ const distanceInKilometers = (a: LngLat, b: LngLat): number => {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 };
 
-export const countryGeometry = (country: string): Geometry => ({
+export const countryGeometry = (country: string, features: GeoJsonFeature[]): Geometry => ({
   type: "MultiPolygon",
-  coordinates: countryPolygons(country),
+  coordinates: countryPolygons(country, features),
 });
 
 export const nearestCountryBoundaryPoint = (
   point: LngLat,
-  country: string
+  country: string,
+  features: GeoJsonFeature[]
 ): { distanceKm: number; point: LngLat } => {
   let nearest = { distanceKm: Infinity, point };
 
-  for (const polygon of countryPolygons(country)) {
+  for (const polygon of countryPolygons(country, features)) {
     for (const ring of polygon) {
       for (let i = 1; i < ring.length; i++) {
         const [lngA, latA] = ring[i - 1];
