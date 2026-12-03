@@ -1,6 +1,5 @@
 
 import type { Geometry, Position } from "geojson";
-import europeGeoData from "./europe.geo.json";
 import type { LngLat } from "./types";
 
 type Ring = Position[];
