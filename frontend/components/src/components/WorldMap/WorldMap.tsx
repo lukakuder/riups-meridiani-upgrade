@@ -9,12 +9,12 @@ import {
   type FilterSpecification,
   type LayerSpecification,
   type LngLat,
-  type ExpressionSpecification,
 } from 'maplibre-gl';
-import styles from './EuropeMap.module.css';
-import { choosePopupPlacement, type ScreenPoint } from './popupPlacement';
+import styles from './WorldMap.module.css';
+import { choosePopupPlacement, type ScreenPoint } from '../popupPlacement';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Position } from 'geojson';
+import { COUNTRY_FILL_COLOR, getCountryColor, COUNTRY_OUTLINE_COLOR, ANSWER_SHAPE_COLOR } from './CountryColors';
 
 const INITIAL_VIEW = {
   center: [4, 52.5] as [number, number],
@@ -22,95 +22,11 @@ const INITIAL_VIEW = {
 };
 const NOTHING_FILTER: FilterSpecification = ['==', ['get', 'country'], ''];
 
-const COUNTRY_FILL_COLOR: ExpressionSpecification = [
-  'match',
-  ['get', 'country'],
-
-  ['Albania', 'Cyprus No Mans Area', 'Czechia', 'Finland', 'Iceland', 'Italy', 'Lithuania', 'Netherlands', 'Republic of Serbia', 'Ukraine'],
-  '#4bd472',
-
-  ['Estonia', 'France', 'Greece', 'Hungary', 'Kosovo', 'Malta', 'Norway', 'Poland', 'Portugal', 'Vatican'],
-  '#da0468',
-
-  ['Austria', 'Belgium', 'Cyprus', 'Denmark', 'Montenegro', 'Romania', 'Russia', 'Spain', 'Sweden', 'United Kingdom'],
-  '#d22a04',
-
-  ['Croatia', 'Latvia', 'Luxembourg', 'Moldova', 'Monaco', 'North Macedonia', 'Northern Cyprus', 'San Marino', 'Switzerland', 'Turkey'],
-  '#3807dc',
-
-  ['Andorra', 'Belarus', 'Bosnia and Herzegovina', 'Bulgaria', 'Germany', 'Ireland', 'Liechtenstein', 'Slovakia', 'Slovenia'],
-  '#d89206',
-
-  '#daa208',
-];
-const COUNTRY_OUTLINE_COLOR = '#f5f5f5';
-
-const COUNTRY_COLORS: Record<string, string> = {
-  Albania: '#4bd472',
-  'Cyprus No Mans Area': '#4bd472',
-  Czechia: '#4bd472',
-  Finland: '#4bd472',
-  Iceland: '#4bd472',
-  Italy: '#4bd472',
-  Lithuania: '#4bd472',
-  Netherlands: '#4bd472',
-  'Republic of Serbia': '#4bd472',
-  Ukraine: '#4bd472',
-
-  Estonia: '#da0468',
-  France: '#da0468',
-  Greece: '#da0468',
-  Hungary: '#da0468',
-  Kosovo: '#da0468',
-  Malta: '#da0468',
-  Norway: '#da0468',
-  Poland: '#da0468',
-  Portugal: '#da0468',
-  Vatican: '#da0468',
-
-  Austria: '#d22a04',
-  Belgium: '#d22a04',
-  Cyprus: '#d22a04',
-  Denmark: '#d22a04',
-  Montenegro: '#d22a04',
-  Romania: '#d22a04',
-  Russia: '#d22a04',
-  Spain: '#d22a04',
-  Sweden: '#d22a04',
-  'United Kingdom': '#d22a04',
-
-  Croatia: '#3807dc',
-  Latvia: '#3807dc',
-  Luxembourg: '#3807dc',
-  Moldova: '#3807dc',
-  Monaco: '#3807dc',
-  'North Macedonia': '#3807dc',
-  'Northern Cyprus': '#3807dc',
-  'San Marino': '#3807dc',
-  Switzerland: '#3807dc',
-  Turkey: '#3807dc',
-
-  Andorra: '#d89206',
-  Belarus: '#d89206',
-  'Bosnia and Herzegovina': '#d89206',
-  Bulgaria: '#d89206',
-  Germany: '#d89206',
-  Ireland: '#d89206',
-  Liechtenstein: '#d89206',
-  Slovakia: '#d89206',
-  Slovenia: '#d89206',
-};
-
-const getCountryColor = (country: unknown) =>
-  typeof country === 'string' ? COUNTRY_COLORS[country] ?? '#daa208' : '#daa208';
-
 const ANSWER_LINE_SOURCE = 'answer-connector-source';
 const ANSWER_LINE_LAYER = 'answer-connector-layer';
 const ANSWER_SHAPE_SOURCE = 'answer-shape-source';
 const ANSWER_SHAPE_FILL_LAYER = 'answer-shape-fill';
 const ANSWER_SHAPE_LINE_LAYER = 'answer-shape-line';
-// Ena barva za vse oblike, da izstopajo tudi na obarvanih državah
-const ANSWER_SHAPE_COLOR = '#bd2678';
 
 const removeAnswerShape = (map: MapGL) => {
   for (const layer of [ANSWER_SHAPE_FILL_LAYER, ANSWER_SHAPE_LINE_LAYER]) {
@@ -189,7 +105,7 @@ const answerPopupPlacement = (map: MapGL, card: HTMLElement, shape: AnswerShape,
   });
 };
 
-export interface EuropeMapRefHandle {
+export interface WorldMapRefHandle {
   remove: (r: Marker | Popup) => void;
   addMarker: (lngLat: LngLat) => Marker | null;
   addPopup: (lngLat: LngLat, content: string) => Popup | null;
@@ -210,30 +126,30 @@ export interface EuropeMapRefHandle {
   ) => Popup | null;
 }
 
-export type EuropeMapClickEvent = {
+export type WorldMapClickEvent = {
   country?: string;
   city?: string;
   point: Point;
   lngLat: LngLat;
 };
 
-export type EuropeMapDisplay = {
+export type WorldMapDisplay = {
   country?: boolean;
   city?: boolean;
   navigation?: boolean;
 };
 
 type MapProps = {
-  display?: EuropeMapDisplay;
+  display?: WorldMapDisplay;
   geojson: FeatureCollection<Geometry, GeoJsonProperties>;
 
   onLoaded?: () => void;
-  onClick?: (data: EuropeMapClickEvent) => void;
+  onClick?: (data: WorldMapClickEvent) => void;
 };
 
-export type EuropeMapProps = MapProps &
+export type WorldMapProps = MapProps &
   Omit<React.ComponentProps<'div'>, keyof MapProps | 'ref'> & {
-    ref?: React.Ref<EuropeMapRefHandle>;
+    ref?: React.Ref<WorldMapRefHandle>;
   };
 
 const updateSymbolVisibility = (map: MapGL, layer: LayerSpecification) => {
@@ -430,7 +346,7 @@ const createMap = (
   return map;
 };
 
-const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
+const WorldMap = ({ ref, ...props }: WorldMapProps) => {
   const { display, geojson, onClick, onLoaded, ...rest } = props;
 
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -793,4 +709,4 @@ const EuropeMap = ({ ref, ...props }: EuropeMapProps) => {
   return <div {...rest} ref={mapContainer} />;
 };
 
-export default EuropeMap;
+export default WorldMap;

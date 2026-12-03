@@ -1,7 +1,6 @@
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, Position } from 'geojson';
-import europeGeoData from './europe.geo.json';
-import { requestJson } from './api';
-import type { MapGeoData } from './types';
+import { requestJson } from '../api/api';
+import type { MapGeoData } from '../api/types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -69,9 +68,7 @@ const parseMapGeoData = (value: unknown): MapGeoData => {
   return value;
 };
 
-export const getBundledMapGeoData = (): MapGeoData => europeGeoData as FeatureCollection;
-
-export const getMapGeoData = async (signal?: AbortSignal): Promise<MapGeoData> => {
-  const data = await requestJson('/geojson', { signal });
+export const getMapGeoData = async (layer: string): Promise<MapGeoData> => {
+  const data = await requestJson(`/geojson/${layer}`);
   return parseMapGeoData(data);
 };

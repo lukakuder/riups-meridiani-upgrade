@@ -1,17 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useGeoLayer } from '@/stores/geoJsonDataStore';
 import type {
-  EuropeMapClickEvent,
-  EuropeMapDisplay,
-  EuropeMapRefHandle,
+  WorldMapClickEvent,
+  WorldMapDisplay,
+  WorldMapRefHandle,
   QuestionFeedback,
 } from '@meridiani/components';
 import {
   Card,
   CardsModal,
   CountryGuessPanel,
-  EuropeMap,
+  WorldMap,
   FloatingPanel,
   GameButton,
   GameplayInstructions,
@@ -29,7 +30,6 @@ import type {
   LeaderboardEntry as ComponentLeaderboardEntry,
   ResultSummaryContent,
 } from '@meridiani/components';
-import { getBundledMapGeoData } from '@/api/apiGeoService';
 import {
   checkCountryGuess,
   createCountryGuessGame,
@@ -37,9 +37,8 @@ import {
   pauseCountryGuessGame,
   resumeCountryGuessGame,
   skipCountry,
-} from '@/service/countryGuessService';
-import { getMapGeoData } from '@/service/geoService';
-import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/service/questionsService';
+} from '@/services/countryGuessService';
+import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/services/questionsService';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
 import { GAME_MODES, type GameMode, type GamePhase, type QuestionResult, useGame } from './useGame';
 import { useAuth } from './useAuth';
@@ -50,7 +49,6 @@ import PointsAward from './PointsAward';
 import styles from './page.module.css';
 import { checkMultipleChoiceAnswer, getMultipleChoiceQuestions, type MultipleChoiceQuestion } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer, getTextAnswerQuestions, type TextAnswerQuestion } from '@/api/textAnswerQuestions';
-
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
@@ -62,10 +60,12 @@ const RESULT_SUMMARY_CONTENT: ResultSummaryContent = {
   ...gameText.results,
   correctAnswerLabel: (answer) => gameText.results.correctAnswerLabel(String(answer)),
 };
+
 const COUNTRY_GUESS_SUMMARY_CONTENT: ResultSummaryContent = {
   ...RESULT_SUMMARY_CONTENT,
   ...gameText.countryGuess.results,
 };
+
 // Lestvice so po točkah, igra Ugotovi državo pa za zdaj rezultatov še ne shranjuje
 const LEADERBOARD_TABS = GAME_MODES.filter((mode) => mode.kind === 'map').map(({ id, name }) => ({
   id: String(id),
@@ -75,7 +75,7 @@ const LEADERBOARD_TABS = GAME_MODES.filter((mode) => mode.kind === 'map').map(({
 const maxPointsPerQuestion = 1000;
 const pointsPerCountryHit = 1;
 const STOPWATCH_INTERVAL_MS = 100;
-const DEFAULT_DISPLAY: EuropeMapDisplay = { country: true };
+const DEFAULT_DISPLAY: WorldMapDisplay = { country: true };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : gameText.errors.unknown);
 
@@ -83,15 +83,18 @@ function Game() {
   const [game, dispatch] = useGame();
   const auth = useAuth();
   const currentPlayer = auth.user?.username ?? gameText.playerName;
-  const mapRef = useRef<EuropeMapRefHandle>(null);
+  const mapRef = useRef<WorldMapRefHandle>(null);
   const gameStateRef = useRef(game.phase);
   const selectedMarker = useRef<Marker | null>(null);
   const checkingAnswer = useRef(false);
   const modeRequestId = useRef(0);
   const answerRequestId = useRef(0);
-  const [geojson, setGeojson] = useState(getBundledMapGeoData);
-  const [mapDataVersion, setMapDataVersion] = useState(0);
+
+  const { data: geojson, status: mapStatus, error: mapLoadError } = useGeoLayer('countries');
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const isMapReady = isMapLoaded && mapStatus === 'ready';
+  const mapError = mapLoadError ? gameText.errors.mapApiFallback(mapLoadError) : null;
+
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
@@ -114,7 +117,6 @@ function Game() {
     number | null
   >(GAME_MODES[0].id);
   const leaderboardRequestId = useRef(0);
-  const [mapError, setMapError] = useState<string | null>(null);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
   const gameState = game.phase;
   const display = game.activeMode?.display ?? DEFAULT_DISPLAY;
@@ -222,7 +224,7 @@ function Game() {
     }
   };
 
-  const selectMapLocation = (data: EuropeMapClickEvent) => {
+  const selectMapLocation = (data: WorldMapClickEvent) => {
     if (game.phase !== 'started' || isCountryGuess || isAnswerSubmitted || checkingAnswer.current) {
       return;
     }
@@ -457,26 +459,6 @@ function Game() {
   }, [highlightedCountries]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void getMapGeoData(controller.signal)
-      .then((mapData) => {
-        if (gameStateRef.current !== 'ready') {
-          return;
-        }
-        setIsMapLoaded(false);
-        setGeojson(mapData);
-        setMapDataVersion((version) => version + 1);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setMapError(gameText.errors.mapApiFallback(errorMessage(error)));
-        }
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
     const requestId = ++leaderboardRequestId.current;
 
     void getLeaderboard(leaderboardModeId)
@@ -516,8 +498,7 @@ function Game() {
   return (
     <main className={styles.shell}>
       <div className={styles.map}>
-        <EuropeMap
-          key={mapDataVersion}
+        <WorldMap
           ref={mapRef}
           geojson={geojson}
           display={display}
@@ -532,13 +513,13 @@ function Game() {
             <div className={styles.startButton}>
               <GameButton
                 type="start"
-                disabled={!isMapLoaded}
+                disabled={!isMapReady}
                 onClick={() => {
                   setIsHelpOpen(false);
                   start();
                 }}
               />
-              {!isMapLoaded && (
+              {!isMapReady && (
                 <LoadingSpinner
                   className={styles.startSpinner}
                   role="status"
