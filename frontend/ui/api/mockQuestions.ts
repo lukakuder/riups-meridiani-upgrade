@@ -10,7 +10,7 @@ import {
   countryGeometry,
   isInsideCountry,
   nearestCountryBoundaryPoint,
-} from "./countryShapes";
+} from "../utils/map.util";
 import { loadGeoLayer } from "@/stores/geoJsonDataStore";
 
 type MockQuestion = Question & {

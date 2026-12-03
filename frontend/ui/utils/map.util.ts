@@ -1,5 +1,5 @@
 import type { Geometry, Position } from "geojson";
-import type { GeoJsonFeature, LngLat } from "./types";
+import type { GeoJsonFeature, LngLat } from "../api/types";
 
 type Ring = Position[];
 type Polygon = Ring[];

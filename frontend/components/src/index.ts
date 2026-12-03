@@ -6,13 +6,13 @@ export { default as CardsModal } from './components/CardsModal';
 export type { CardsModalProps } from './components/CardsModal';
 export { default as CountryGuessPanel } from './components/CountryGuessPanel';
 export type { CountryGuessPanelProps } from './components/CountryGuessPanel';
-export { default as WorldMap } from './components/WorldMap';
+export { default as WorldMap } from './components/WorldMap/WorldMap';
 export type {
   WorldMapClickEvent,
   WorldMapDisplay,
   WorldMapProps,
   WorldMapRefHandle as WorldMapRefHandle,
-} from './components/WorldMap';
+} from './components/WorldMap/WorldMap';
 export { default as FloatingPanel } from './components/FloatingPanel';
 export type { FloatingPanelPosition, FloatingPanelProps } from './components/FloatingPanel';
 export { default as GameButton } from './components/GameButton';
