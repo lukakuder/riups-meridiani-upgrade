@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Polygon, Position } from "geojson";
-import { seedGeoObjects } from "./db/seedGeoObjects.js";
+import { seedGeoObjects } from "./db/data/geoObjects.js";
 import { nearestOnGeometry } from "./geometry.js";
 import { scoreAnswer } from "./scoring.js";
 

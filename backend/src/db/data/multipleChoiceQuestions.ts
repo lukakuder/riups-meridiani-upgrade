@@ -1,4 +1,4 @@
-import type { NewMultipleChoiceQuestion } from "./schema.js";
+import type { NewMultipleChoiceQuestion } from "../schema.js";
 
 export const seedMultipleChoiceQuestions: NewMultipleChoiceQuestion[] = [
   { id: 1, category: "capitals", prompt: "Katero je glavno mesto Avstrije?", options: ["Gradec", "Dunaj", "Salzburg", "Linz"], answer: "Dunaj" },

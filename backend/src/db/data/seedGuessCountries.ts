@@ -1,4 +1,4 @@
-import type { NewGuessCountry } from "./schema.js";
+import type { NewGuessCountry } from "../schema.js";
 
 // Mikrodržave (Monako, Vatikan, San Marino, Lihtenštajn) so na zemljevidu premajhne za označevanje
 export const seedGuessCountries: NewGuessCountry[] = [

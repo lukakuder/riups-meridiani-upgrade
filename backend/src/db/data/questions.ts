@@ -1,4 +1,4 @@
-import type { NewQuestion } from "./schema.js";
+import type { NewQuestion } from "../schema.js";
 
 // Koordinate v dokumentu niso navedene. Pri mestih in točkastih objektih so njihova lokacija,
 // pri državah točka znotraj države, pri rekah, gorstvih, morjih in povodjih pa le približna točka.

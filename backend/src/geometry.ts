@@ -1,4 +1,4 @@
-import type { Geometry, Position } from "geojson";
+import type { Geometry, Position, Point } from "geojson";
 
 export interface LngLat {
   lng: number;
@@ -10,6 +10,8 @@ export interface NearestPoint {
   // Najbližja točka objekta; ko je klik znotraj območja, je to kar klik
   point: LngLat;
 }
+
+export const point = (lng: number, lat: number): Point => ({ type: "Point", coordinates: [lng, lat] });
 
 export const distanceKm = (a: LngLat, b: LngLat) => {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;

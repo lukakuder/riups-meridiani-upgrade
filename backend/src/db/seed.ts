@@ -9,12 +9,12 @@ import {
   multipleChoiceQuestions,
   textAnswerQuestions,
 } from "./schema.js";
-import { seedCategories } from "./seedCategories.js";
-import { seedGeoObjects } from "./seedGeoObjects.js";
-import { seedGuessCountries } from "./seedGuessCountries.js";
-import { seedQuestions } from "./seedQuestions.js";
-import { seedMultipleChoiceQuestions } from "./seedMultipleChoiceQuestions.js";
-import { seedTextAnswerQuestions } from "./seedTextAnswerQuestions.js";
+import { categories } from "./data/categories.js";
+import { seedGeoObjects } from "./data/geoObjects.js";
+import { seedGuessCountries } from "./data/seedGuessCountries.js";
+import { seedQuestions } from "./data/questions.js";
+import { seedMultipleChoiceQuestions } from "./data/multipleChoiceQuestions.js";
+import { seedTextAnswerQuestions } from "./data/textAnswerQuestions.js";
 
 // Ob ponovnem zagonu obstoječa vprašanja posodobi in odstrani tista, ki jih ni več v seznamu
 try {
@@ -22,7 +22,7 @@ try {
     // Kategorije in objekti morajo obstajati, preden se vprašanja sklicujejo nanje
     await tx
       .insert(categories)
-      .values([...seedCategories])
+      .values([...categories])
       .onConflictDoUpdate({
         target: categories.id,
         set: { kind: sql`excluded.kind`, name: sql`excluded.name` },
@@ -69,7 +69,7 @@ try {
     await tx.delete(categories).where(
       notInArray(
         categories.id,
-        seedCategories.map(({ id }) => id),
+        categories.map(({ id }) => id),
       ),
     );
     // Povezave vsakič zapiše na novo, da se ujemajo s seznamom
