@@ -106,6 +106,11 @@ export enum QuestionType {
   RIVERS = 'rivers',
 }
 
+export interface UpdateProfileData {
+  email: string;
+  username: string;
+}
+
 export type GeoJsonPosition = Position;
 export type GeoJsonGeometry = Geometry;
 export type GeoJsonFeature = Feature<Geometry, GeoJsonProperties>;

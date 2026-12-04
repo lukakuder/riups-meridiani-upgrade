@@ -1,5 +1,5 @@
 import { requestJson } from './api';
-import type { AuthResponse, AuthUser, LoginData, RegistrationData } from './types';
+import type { AuthResponse, AuthUser, LoginData, RegistrationData, UpdateProfileData } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -36,4 +36,16 @@ export const getCurrentUser = async (): Promise<AuthUser> => {
     throw new Error('Invalid auth response from API');
   }
   return data.user;
+};
+
+export const updateProfile = async (data: UpdateProfileData): Promise<AuthUser> => {
+  const result = await requestJson('/auth/edit', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!isRecord(result) || !isUser(result.user)) {
+    throw new Error('Invalid auth response from API');
+  }
+  return result.user;
 };

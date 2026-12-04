@@ -198,6 +198,10 @@ export const gameText = {
     myChallengesPage: 'Moji izzivi',
     createChallengePage: 'Ustvari nov izziv',
     backLabel: 'Nazaj',
+    usernameLabel: 'Uporabniško ime',
+    saveLabel: 'Shrani spremembe',
+    savingLabel: 'Shranjevanje…',
+    savedMessage: 'Spremembe so shranjene.',
   },
   footer: {
     name: 'Meridiani',

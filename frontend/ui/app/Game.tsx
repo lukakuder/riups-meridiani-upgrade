@@ -617,7 +617,12 @@ function Game() {
               setQuizQuestions(await getQuizQuestions(QuestionType.CAPITALS));
             }}
           />
-          <AccountControls user={auth.user} onLogin={() => setIsAuthOpen(true)} onLogout={auth.logout} />
+          <AccountControls
+            user={auth.user}
+            onLogin={() => setIsAuthOpen(true)}
+            onLogout={auth.logout}
+            onUpdateProfile={auth.updateProfile}
+          />
         </FloatingPanel>
       )}
       {gameState === 'started' && (
