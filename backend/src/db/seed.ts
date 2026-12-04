@@ -1,11 +1,10 @@
-import { notInArray, sql } from "drizzle-orm";
+import { and, isNull, notInArray, sql } from "drizzle-orm";
 import { db, pool } from "./index.js";
 import { guessCountries, questions, multipleChoiceQuestions, textAnswerQuestions } from "./schema.js";
 import { seedGuessCountries } from "./seedGuessCountries.js";
 import { seedQuestions } from "./seedQuestions.js";
 import { seedMultipleChoiceQuestions } from "./seedMultipleChoiceQuestions.js";
 import { seedTextAnswerQuestions } from "./seedTextAnswerQuestions.js";
-
 // Ob ponovnem zagonu obstoječa vprašanja posodobi in odstrani tista, ki jih ni več v seznamu
 try {
   await db.transaction(async (tx) => {
@@ -52,9 +51,12 @@ try {
       });
 
     await tx.delete(multipleChoiceQuestions).where(
-      notInArray(
-        multipleChoiceQuestions.id,
-        seedMultipleChoiceQuestions.map(({ id }) => id),
+      and(
+        isNull(multipleChoiceQuestions.createdBy),
+        notInArray(
+          multipleChoiceQuestions.id,
+          seedMultipleChoiceQuestions.map(({ id }) => id),
+        ),
       ),
     );
     await tx
@@ -71,9 +73,12 @@ try {
       }
     );
     await tx.delete(textAnswerQuestions).where(
-      notInArray(
-        textAnswerQuestions.id,
-        seedTextAnswerQuestions.map(({ id }) => id),
+      and(
+        isNull(textAnswerQuestions.createdBy),
+        notInArray(
+          textAnswerQuestions.id,
+          seedTextAnswerQuestions.map(({ id }) => id),
+        ),
       ),
     );
     await tx

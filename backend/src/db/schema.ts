@@ -102,7 +102,7 @@ export const countryGuessRounds = pgTable(
 );
 
 export const multipleChoiceQuestions = pgTable("multiple_choice_questions", {
-  id: integer("id").primaryKey().generatedByDefaultAsIdentity({ startWith: 100000 }), // da ne povozi
+  id: integer("id").primaryKey().generatedByDefaultAsIdentity({ startWith: 100000 }), // da ne povozi seedanih
   category: questionCategory("category").notNull(),
   prompt: text("prompt").notNull(),
   options: text("options").array().notNull(),
