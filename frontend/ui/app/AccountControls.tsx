@@ -1,13 +1,15 @@
-import type { AuthUser } from '@/api/types';
+import type { AuthUser, UpdateProfileData } from '@/api/types';
 import { CardsModal, FloatingPanel } from '@meridiani/components';
 import { useEffect, useRef, useState } from 'react';
 import { gameText } from './gameText';
 import styles from './page.module.css';
+import EditProfileForm from './EditProfileForm';
 
 type AccountControlsProps = {
   user: AuthUser | null;
   onLogin: () => void;
   onLogout: () => void;
+  onUpdateProfile: (data: UpdateProfileData) => Promise<void>;
 };
 
 const UserIcon = () => (
@@ -17,7 +19,7 @@ const UserIcon = () => (
   </svg>
 );
 
-function AccountControls({ user, onLogin, onLogout }: AccountControlsProps) {
+function AccountControls({ user, onLogin, onLogout, onUpdateProfile }: AccountControlsProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [profilePage, setProfilePage] = useState<'edit' | 'challenges' | 'create' | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -139,14 +141,16 @@ function AccountControls({ user, onLogin, onLogout }: AccountControlsProps) {
     </div>
     <CardsModal
       isOpen={profilePage !== null}
-      className={styles.profilePageModal}
+      className={profilePage === 'edit' ? undefined : styles.profilePageModal}
       overlayClassName={styles.profilePageOverlay}
       title={profilePageTitle}
       backButton={{
         onClick: closeProfilePage,
         label: gameText.profile.backLabel,
       }}
-    />
+    >
+      {profilePage === 'edit' && <EditProfileForm user={user} onSave={onUpdateProfile} />}
+    </CardsModal>
     </>
   );
 }

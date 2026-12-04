@@ -37,6 +37,19 @@ const registrationError = (email: unknown, username: unknown, password: unknown)
   return null;
 };
 
+const profileError = (email: unknown, username: unknown) => {
+  if (typeof email !== "string" || typeof username !== "string") {
+    return "Telo zahteve mora vsebovati email in username";
+  }
+  if (email.trim().length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email.trim())) {
+    return "E-pošta ni veljavna";
+  }
+  if (!USERNAME_PATTERN.test(username.trim())) {
+    return "Uporabniško ime mora imeti od 3 do 50 znakov in lahko vsebuje samo črke, številke, pike, vezaje in podčrtaje";
+  }
+  return null;
+};
+
 export const authRouter = Router();
 
 authRouter.post("/register", async (req, res) => {
@@ -100,4 +113,34 @@ authRouter.get("/me", requireAuth, async (_req, res) => {
   }
 
   res.json({ user: publicUser(user) });
+});
+
+authRouter.patch("/edit", requireAuth, async (req, res) => {
+  const { email, username } = (req.body ?? {}) as Record<string, string>;
+  const error = profileError(email, username);
+  if (error) {
+    res.status(400).json({ error });
+    return;
+  }
+
+  try {
+    const [user] = await db
+      .update(users)
+      .set({ email: normalizeEmail(email), username: username.trim() })
+      .where(eq(users.id, res.locals.userId))
+      .returning();
+
+    if (!user) {
+      res.status(401).json({ error: "Potrebna je prijava" });
+      return;
+    }
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    const { code, constraint } = ((error as Error).cause ?? {}) as { code?: string; constraint?: string };
+    if (code === "23505" && constraint && duplicateErrors[constraint]) {
+      res.status(409).json({ error: duplicateErrors[constraint] });
+      return;
+    }
+    throw error;
+  }
 });
