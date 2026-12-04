@@ -1,24 +1,51 @@
 import { and, isNull, notInArray, sql } from "drizzle-orm";
 import { db, pool } from "./index.js";
-import { guessCountries, questions, multipleChoiceQuestions, textAnswerQuestions } from "./schema.js";
-import { seedGuessCountries } from "./seedGuessCountries.js";
-import { seedQuestions } from "./seedQuestions.js";
-import { seedMultipleChoiceQuestions } from "./seedMultipleChoiceQuestions.js";
-import { seedTextAnswerQuestions } from "./seedTextAnswerQuestions.js";
+import {
+  categories as categoriesTable,
+  geoObjectCategories as geoObjectCategoriesTable,
+  geoObjects as geoObjectsTable,
+  guessCountries as guessCountriesTable,
+  questions as questionsTable,
+  multipleChoiceQuestions as multipleChoiceQuestionsTable,
+  textAnswerQuestions as textAnswerQuestionsTable,
+} from "./schema.js";
+import { categories } from "./data/categories.js";
+import { seedGeoObjects } from "./data/geoObjects.js";
+import { seedGuessCountries } from "./data/seedGuessCountries.js";
+import { seedQuestions } from "./data/questions.js";
+import { seedMultipleChoiceQuestions } from "./data/multipleChoiceQuestions.js";
+import { seedTextAnswerQuestions } from "./data/textAnswerQuestions.js";
+
 // Ob ponovnem zagonu obstoječa vprašanja posodobi in odstrani tista, ki jih ni več v seznamu
 try {
   await db.transaction(async (tx) => {
-    await tx.delete(questions).where(
+    // Kategorije in objekti morajo obstajati, preden se vprašanja sklicujejo nanje
+    await tx
+      .insert(categoriesTable)
+      .values([...categories])
+      .onConflictDoUpdate({
+        target: categoriesTable.id,
+        set: { kind: sql`excluded.kind`, name: sql`excluded.name` },
+      });
+    await tx
+      .insert(geoObjectsTable)
+      .values(seedGeoObjects.map(({ id, name, geometry }) => ({ id, name, geometry })))
+      .onConflictDoUpdate({
+        target: geoObjectsTable.id,
+        set: { name: sql`excluded.name`, geometry: sql`excluded.geometry` },
+      });
+
+    await tx.delete(questionsTable).where(
       notInArray(
-        questions.id,
+        questionsTable.id,
         seedQuestions.map(({ id }) => id),
       ),
     );
     await tx
-      .insert(questions)
+      .insert(questionsTable)
       .values(seedQuestions)
       .onConflictDoUpdate({
-        target: questions.id,
+        target: questionsTable.id,
         set: {
           category: sql`excluded.category`,
           prompt: sql`excluded.prompt`,
@@ -28,21 +55,45 @@ try {
           lng: sql`excluded.lng`,
           lat: sql`excluded.lat`,
           country: sql`excluded.country`,
+          geoObjectId: sql`excluded.geo_object_id`,
         },
       });
 
-
-    await tx.delete(guessCountries).where(
+    // Šele zdaj, ko nanje ne kaže nobeno vprašanje več, odstrani odvečne objekte in kategorije
+    await tx.delete(geoObjectsTable).where(
       notInArray(
-        guessCountries.id,
+        geoObjectsTable.id,
+        seedGeoObjects.map(({ id }) => id),
+      ),
+    );
+    await tx.delete(categoriesTable).where(
+      notInArray(
+        categoriesTable.id,
+        categories.map(({ id }) => id),
+      ),
+    );
+    // Povezave vsakič zapiše na novo, da se ujemajo s seznamom
+    await tx.delete(geoObjectCategoriesTable);
+    await tx
+      .insert(geoObjectCategoriesTable)
+      .values(
+        seedGeoObjects.flatMap(({ id, categories: categoryIds }) =>
+          categoryIds.map((categoryId) => ({ geoObjectId: id, categoryId })),
+        ),
+      );
+
+
+    await tx.delete(guessCountriesTable).where(
+      notInArray(
+        guessCountriesTable.id,
         seedGuessCountries.map(({ id }) => id),
       ),
     );
     await tx
-      .insert(guessCountries)
+      .insert(guessCountriesTable)
       .values(seedGuessCountries)
       .onConflictDoUpdate({
-        target: guessCountries.id,
+        target: guessCountriesTable.id,
         set: {
           name: sql`excluded.name`,
           mapCountries: sql`excluded.map_countries`,
@@ -50,20 +101,20 @@ try {
         },
       });
 
-    await tx.delete(multipleChoiceQuestions).where(
+    await tx.delete(multipleChoiceQuestionsTable).where(
       and(
-        isNull(multipleChoiceQuestions.createdBy),
+        isNull(multipleChoiceQuestionsTable.createdBy),
         notInArray(
-          multipleChoiceQuestions.id,
+          multipleChoiceQuestionsTable.id,
           seedMultipleChoiceQuestions.map(({ id }) => id),
         ),
       ),
     );
     await tx
-      .insert(multipleChoiceQuestions)
+      .insert(multipleChoiceQuestionsTable)
       .values(seedMultipleChoiceQuestions)
       .onConflictDoUpdate({
-        target: multipleChoiceQuestions.id,
+        target: multipleChoiceQuestionsTable.id,
         set: {
           category: sql`excluded.category`,
           prompt: sql`excluded.prompt`,
@@ -72,20 +123,20 @@ try {
         },
       }
     );
-    await tx.delete(textAnswerQuestions).where(
+    await tx.delete(textAnswerQuestionsTable).where(
       and(
-        isNull(textAnswerQuestions.createdBy),
+        isNull(textAnswerQuestionsTable.createdBy),
         notInArray(
-          textAnswerQuestions.id,
+          textAnswerQuestionsTable.id,
           seedTextAnswerQuestions.map(({ id }) => id),
         ),
       ),
     );
     await tx
-      .insert(textAnswerQuestions)
+      .insert(textAnswerQuestionsTable)
       .values(seedTextAnswerQuestions)
       .onConflictDoUpdate({
-        target: textAnswerQuestions.id,
+        target: textAnswerQuestionsTable.id,
         set: {
           category: sql`excluded.category`,
           prompt: sql`excluded.prompt`,
@@ -95,9 +146,12 @@ try {
   });
     
 
-  const count = await db.$count(questions);
-  const countryCount = await db.$count(guessCountries);
-  console.log(`Seed uspešen, vprašanj v bazi: ${count}, držav za ugibanje: ${countryCount}`);
+  const count = await db.$count(questionsTable);
+  const countryCount = await db.$count(guessCountriesTable);
+  const objectCount = await db.$count(geoObjectsTable);
+  console.log(
+    `Seed uspešen, vprašanj v bazi: ${count}, držav za ugibanje: ${countryCount}, geografskih objektov: ${objectCount}`,
+  );
 } catch (error) {
   console.error("Seed ni uspel:", error instanceof Error ? error.message : error);
   console.error("Ali baza teče (docker compose up -d db) in ali so migracije izvedene (npm run db:migrate)?");

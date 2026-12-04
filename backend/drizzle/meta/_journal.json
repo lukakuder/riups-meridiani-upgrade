@@ -40,8 +40,15 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1795889932739,
-      "tag": "0005_question_authors",
+      "when": 1796034234707,
+      "tag": "0005_geo_objects",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796389274153,
+      "tag": "0006_question_authors",
       "breakpoints": true
     }
   ]

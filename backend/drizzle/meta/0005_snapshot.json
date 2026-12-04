@@ -1,9 +1,40 @@
 {
-  "id": "c620290f-7e54-4fa7-8f91-5d6f02ee3b35",
+  "id": "791fb43d-822e-4604-bdd7-bc4d2a11946c",
   "prevId": "75a698e9-0a7e-4008-bedb-eb23a54f9645",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.categories": {
+      "name": "categories",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.country_guess_games": {
       "name": "country_guess_games",
       "schema": "",
@@ -130,6 +161,113 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.geo_object_categories": {
+      "name": "geo_object_categories",
+      "schema": "",
+      "columns": {
+        "geo_object_id": {
+          "name": "geo_object_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "geo_object_categories_category_idx": {
+          "name": "geo_object_categories_category_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "geo_object_categories_geo_object_id_geo_objects_id_fk": {
+          "name": "geo_object_categories_geo_object_id_geo_objects_id_fk",
+          "tableFrom": "geo_object_categories",
+          "tableTo": "geo_objects",
+          "columnsFrom": [
+            "geo_object_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "geo_object_categories_category_id_categories_id_fk": {
+          "name": "geo_object_categories_category_id_categories_id_fk",
+          "tableFrom": "geo_object_categories",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "geo_object_categories_geo_object_id_category_id_pk": {
+          "name": "geo_object_categories_geo_object_id_category_id_pk",
+          "columns": [
+            "geo_object_id",
+            "category_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.geo_objects": {
+      "name": "geo_objects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "geometry": {
+          "name": "geometry",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.guess_countries": {
       "name": "guess_countries",
       "schema": "",
@@ -176,18 +314,7 @@
           "name": "id",
           "type": "integer",
           "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "byDefault",
-            "name": "multiple_choice_questions_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "100000",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
+          "notNull": true
         },
         "category": {
           "name": "category",
@@ -213,30 +340,10 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "multiple_choice_questions_created_by_users_id_fk": {
-          "name": "multiple_choice_questions_created_by_users_id_fk",
-          "tableFrom": "multiple_choice_questions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -301,10 +408,30 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "geo_object_id": {
+          "name": "geo_object_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "questions_geo_object_id_geo_objects_id_fk": {
+          "name": "questions_geo_object_id_geo_objects_id_fk",
+          "tableFrom": "questions",
+          "tableTo": "geo_objects",
+          "columnsFrom": [
+            "geo_object_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -319,18 +446,7 @@
           "name": "id",
           "type": "integer",
           "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "byDefault",
-            "name": "text_answer_questions_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "100000",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
+          "notNull": true
         },
         "category": {
           "name": "category",
@@ -350,30 +466,10 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "text_answer_questions_created_by_users_id_fk": {
-          "name": "text_answer_questions_created_by_users_id_fk",
-          "tableFrom": "text_answer_questions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

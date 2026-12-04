@@ -1,0 +1,95 @@
+import type { Geometry, Position, Point } from "geojson";
+
+export interface LngLat {
+  lng: number;
+  lat: number;
+}
+
+export interface NearestPoint {
+  distanceKm: number;
+  // Najbližja točka objekta; ko je klik znotraj območja, je to kar klik
+  point: LngLat;
+}
+
+export const point = (lng: number, lat: number): Point => ({ type: "Point", coordinates: [lng, lat] });
+
+export const distanceKm = (a: LngLat, b: LngLat) => {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+};
+
+const toLngLat = ([lng, lat]: Position): LngLat => ({ lng, lat });
+
+const closest = (candidates: NearestPoint[]) =>
+  candidates.reduce((best, candidate) => (candidate.distanceKm < best.distanceKm ? candidate : best), {
+    distanceKm: Infinity,
+    point: { lng: 0, lat: 0 },
+  });
+
+const nearestPosition = (from: LngLat, position: Position): NearestPoint => {
+  const point = toLngLat(position);
+  return { distanceKm: distanceKm(from, point), point };
+};
+
+// Vsak odsek vzorči na približno 2 km, ker so oglišča v GeoJSON lahko narazen več deset kilometrov
+const nearestOnLine = (from: LngLat, line: Position[]): NearestPoint => {
+  let nearest = nearestPosition(from, line[0]);
+  for (let i = 1; i < line.length; i++) {
+    const [lngA, latA] = line[i - 1];
+    const [lngB, latB] = line[i];
+    const segmentLength = distanceKm(toLngLat(line[i - 1]), toLngLat(line[i]));
+    const steps = Math.max(1, Math.ceil(segmentLength / 2));
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      const candidate = nearestPosition(from, [lngA + (lngB - lngA) * t, latA + (latB - latA) * t]);
+      if (candidate.distanceKm < nearest.distanceKm) {
+        nearest = candidate;
+      }
+    }
+  }
+  return nearest;
+};
+
+const isInsideRing = ({ lng, lat }: LngLat, ring: Position[]) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [lngA, latA] = ring[i];
+    const [lngB, latB] = ring[j];
+    if (latA > lat !== latB > lat && lng < ((lngB - lngA) * (lat - latA)) / (latB - latA) + lngA) {
+      inside = !inside;
+    }
+  }
+  return inside;
+};
+
+// Prvi obroč je zunanja meja, ostali so luknje
+const nearestOnPolygons = (from: LngLat, polygons: Position[][][]): NearestPoint => {
+  const isInside = polygons.some(
+    ([outer, ...holes]) => isInsideRing(from, outer) && !holes.some((hole) => isInsideRing(from, hole)),
+  );
+  return isInside
+    ? { distanceKm: 0, point: from }
+    : closest(polygons.flatMap((rings) => rings.map((ring) => nearestOnLine(from, ring))));
+};
+
+export const nearestOnGeometry = (from: LngLat, geometry: Geometry): NearestPoint => {
+  switch (geometry.type) {
+    case "Point":
+      return nearestPosition(from, geometry.coordinates);
+    case "MultiPoint":
+      return closest(geometry.coordinates.map((position) => nearestPosition(from, position)));
+    case "LineString":
+      return nearestOnLine(from, geometry.coordinates);
+    case "MultiLineString":
+      return closest(geometry.coordinates.map((line) => nearestOnLine(from, line)));
+    case "Polygon":
+      return nearestOnPolygons(from, [geometry.coordinates]);
+    case "MultiPolygon":
+      return nearestOnPolygons(from, geometry.coordinates);
+    case "GeometryCollection":
+      return closest(geometry.geometries.map((part) => nearestOnGeometry(from, part)));
+  }
+};

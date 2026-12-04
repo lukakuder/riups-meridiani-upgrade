@@ -1,4 +1,4 @@
-import { getQuestionsForType } from "@/service/questionsService";
+import { getQuestionsForType } from '@/services/questionsService';
 import type { Question, QuestionType } from "./types";
 import { getMultipleChoiceQuestions, type MultipleChoiceQuestion } from "./multipleChoiceQuestions";
 import { getTextAnswerQuestions, type TextAnswerQuestion } from './textAnswerQuestions';

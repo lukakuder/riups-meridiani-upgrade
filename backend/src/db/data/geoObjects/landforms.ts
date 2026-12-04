@@ -1,0 +1,37 @@
+import { point } from "../../../geometry.js";
+import { NewGeoObject } from "../../schema.js";
+import { Category } from "../categories.js";
+
+export const landforms: (NewGeoObject & { categories: Category[] })[] = [
+    { id: "alpe", name: "Alpe", categories: ["landform", "europe", "slovenia"], geometry: point(10.0, 46.5) },
+    { id: "julijske-alpe", name: "Julijske Alpe", categories: ["landform", "europe", "slovenia"], geometry: point(13.84, 46.38) },
+    { id: "pireneji", name: "Pireneji", categories: ["landform", "europe"], geometry: point(0.7, 42.65) },
+    { id: "apenini", name: "Apenini", categories: ["landform", "europe"], geometry: point(13.0, 43.0) },
+    { id: "karpati", name: "Karpati", categories: ["landform", "europe"], geometry: point(24.5, 47.5) },
+    { id: "tatre", name: "Tatre", categories: ["landform", "europe"], geometry: point(20.0, 49.17) },
+    { id: "dinarsko-gorstvo", name: "Dinarsko gorstvo", categories: ["landform", "europe", "slovenia"], geometry: point(17.5, 44.0) },
+    { id: "skandinavsko-gorstvo", name: "Skandinavsko gorstvo", categories: ["landform", "europe"], geometry: point(13.0, 64.5) },
+    { id: "ural", name: "Ural", categories: ["landform", "europe"], geometry: point(59.5, 58.0) },
+    { id: "kavkaz", name: "Kavkaz", categories: ["landform", "europe"], geometry: point(43.5, 42.8) },
+    { id: "balkansko-gorstvo-stara-planina", name: "Balkansko gorstvo (Stara planina)", categories: ["landform", "europe"], geometry: point(25.0, 42.75) },
+    { id: "sierra-nevada", name: "Sierra Nevada", categories: ["landform", "europe"], geometry: point(-3.31, 37.05) },
+    { id: "kantabrijsko-gorovje", name: "Kantabrijsko gorovje", categories: ["landform", "europe"], geometry: point(-5.0, 43.0) },
+    { id: "skotsko-visavje", name: "Škotsko višavje", categories: ["landform", "europe"], geometry: point(-4.5, 57.0) },
+    { id: "francosko-sredogorje-massif-central", name: "Francosko sredogorje (Massif Central)", categories: ["landform", "europe"], geometry: point(3.0, 45.2) },
+    { id: "crni-gozd", name: "Črni gozd", categories: ["landform", "europe"], geometry: point(8.2, 48.2) },
+    { id: "mesta-meseta", name: "Mesta (Meseta)", categories: ["landform", "europe"], geometry: point(-3.5, 40.0) },
+    { id: "panonska-nizina", name: "Panonska nižina", categories: ["landform", "europe", "slovenia"], geometry: point(19.5, 46.8) },
+    { id: "padska-nizina", name: "Padska nižina", categories: ["landform", "europe"], geometry: point(10.5, 45.0) },
+    { id: "vzhodnoevropska-nizina", name: "Vzhodnoevropska nižina", categories: ["landform", "europe"], geometry: point(35.0, 54.0) },
+    { id: "severnoevropska-nizina", name: "Severnoevropska nižina", categories: ["landform", "europe"], geometry: point(13.0, 53.0) },
+    { id: "vlaska-nizina", name: "Vlaška nižina", categories: ["landform", "europe"], geometry: point(25.5, 44.4) },
+    { id: "skandinavski-polotok", name: "Skandinavski polotok", categories: ["landform", "europe"], geometry: point(15.0, 62.5) },
+    { id: "pirenejski-polotok", name: "Pirenejski polotok", categories: ["landform", "europe"], geometry: point(-4.0, 40.0) },
+    { id: "apeninski-polotok", name: "Apeninski polotok", categories: ["landform", "europe"], geometry: point(13.5, 42.5) },
+    { id: "balkanski-polotok", name: "Balkanski polotok", categories: ["landform", "europe"], geometry: point(22.0, 42.0) },
+    { id: "istrski-polotok", name: "Istrski polotok", categories: ["landform", "europe", "slovenia"], geometry: point(13.9, 45.2) },
+    { id: "jutlandija", name: "Jutlandija", categories: ["landform", "europe"], geometry: point(9.2, 56.0) },
+    { id: "peloponez", name: "Peloponez", categories: ["landform", "europe"], geometry: point(22.2, 37.5) },
+    { id: "etna", name: "Etna", categories: ["landform", "europe"], geometry: point(14.995, 37.751) },
+    { id: "vezuv", name: "Vezuv", categories: ["landform", "europe"], geometry: point(14.4289, 40.8214) },
+];

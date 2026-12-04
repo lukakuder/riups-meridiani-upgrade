@@ -10,6 +10,14 @@ export const GAME_MODES = [
     id: 1,
     kind: "map",
     ...gameText.modes.capitalCities,
+    type: QuestionType.CAPITALS,
+    display: { country: true },
+  },
+  // id določa lestvico, zato novi načini dobijo nove številke, vrstni red pa določa meni
+  {
+    id: 4,
+    kind: "map",
+    ...gameText.modes.cities,
     type: QuestionType.CITIES,
     display: { country: true },
   },
@@ -19,6 +27,13 @@ export const GAME_MODES = [
     ...gameText.modes.countriesAndRegions,
     type: QuestionType.COUNTRIES,
     display: { city: true },
+  },
+  {
+    id: 5,
+    kind: "map",
+    ...gameText.modes.rivers,
+    type: QuestionType.RIVERS,
+    display: { country: true },
   },
   {
     id: 3,
