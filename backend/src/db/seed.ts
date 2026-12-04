@@ -1,4 +1,4 @@
-import { notInArray, sql } from "drizzle-orm";
+import { and, isNull, notInArray, sql } from "drizzle-orm";
 import { db, pool } from "./index.js";
 import {
   categories as categoriesTable,
@@ -102,9 +102,12 @@ try {
       });
 
     await tx.delete(multipleChoiceQuestionsTable).where(
-      notInArray(
-        multipleChoiceQuestionsTable.id,
-        seedMultipleChoiceQuestions.map(({ id }) => id),
+      and(
+        isNull(multipleChoiceQuestionsTable.createdBy),
+        notInArray(
+          multipleChoiceQuestionsTable.id,
+          seedMultipleChoiceQuestions.map(({ id }) => id),
+        ),
       ),
     );
     await tx
@@ -121,9 +124,12 @@ try {
       }
     );
     await tx.delete(textAnswerQuestionsTable).where(
-      notInArray(
-        textAnswerQuestionsTable.id,
-        seedTextAnswerQuestions.map(({ id }) => id),
+      and(
+        isNull(textAnswerQuestionsTable.createdBy),
+        notInArray(
+          textAnswerQuestionsTable.id,
+          seedTextAnswerQuestions.map(({ id }) => id),
+        ),
       ),
     );
     await tx
