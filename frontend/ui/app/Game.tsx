@@ -233,6 +233,8 @@ function Game() {
     }
   };
 
+  const customChallenge = async () => {}
+
   const selectMapLocation = (data: WorldMapClickEvent) => {
     if (isQuizMapQuestion) {
       if (quizMapFeedback) return;
@@ -758,18 +760,28 @@ function Game() {
           )
         }
       >
-        {!game.activeMode &&
-          GAME_MODES.map((mode) => (
-            <Card key={mode.name} onClick={() => void selectMode(mode)}>
-              <span className={styles.cardIcon}>{mode.icon}</span>
-              <span className={styles.cardTitle}>{mode.name}</span>
-              <span className={styles.cardDescription}>{mode.description}</span>
-              <span className={styles.cardAction}>
-                {game.loadingModeId === mode.id ? gameText.modes.loadingAction : gameText.modes.startAction}
-                {game.loadingModeId !== mode.id && <span> {gameText.modes.actionArrow}</span>}
-              </span>
+        {!game.activeMode && (
+          <>
+            {GAME_MODES.map((mode) => (
+              <Card key={mode.name} onClick={() => void selectMode(mode)}>
+                <span className={styles.cardIcon}>{mode.icon}</span>
+                <span className={styles.cardTitle}>{mode.name}</span>
+                <span className={styles.cardDescription}>{mode.description}</span>
+                <span className={styles.cardAction}>
+                  {game.loadingModeId === mode.id ? gameText.modes.loadingAction : gameText.modes.startAction}
+                  {game.loadingModeId !== mode.id && <span> {gameText.modes.actionArrow}</span>}
+                </span>
+              </Card>
+            ))}
+
+            <Card key="static-card" onClick={() => void customChallenge()}>
+              <span className={styles.cardIcon}>{gameText.modes.customChallenge.icon}</span>
+              <span className={styles.cardTitle}>{gameText.modes.customChallenge.name}</span>
+              <span className={styles.cardDescription}>{gameText.modes.customChallenge.description}</span>
+              <span className={styles.cardAction}>{gameText.modes.customChallenge.action}</span>
             </Card>
-          ))}
+          </>
+        )}
       </CardsModal>
       {isAuthOpen && (
         <AuthDialog onClose={() => setIsAuthOpen(false)} onLogin={auth.login} onRegister={auth.register} />

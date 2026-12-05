@@ -31,6 +31,12 @@ export const gameText = {
       description: 'Na zemljevidu je označena država. Čim hitreje vpiši njeno ime.',
       icon: '⏱️',
     },
+    customChallenge: {
+      name: 'Generiraj svoj izziv',
+      description: 'Ustvari izziv po tvoji meri.',
+      icon: '🛠️',
+      action: 'Ustvari izziv',
+    },
     startAction: 'Začni igrati',
     loadingAction: 'Nalaganje vprašanj…',
     actionArrow: '→',
