@@ -2,6 +2,9 @@
 
 import { requestJson } from '@/api/api';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { WorldMap, type WorldMapClickEvent, type WorldMapRefHandle } from '@meridiani/components';
+import type { Marker } from 'maplibre-gl';
+import { useGeoLayer } from '@/stores/geoJsonDataStore';
 import styles from './ChallengeForm.module.css';
 import { gameText } from './gameText';
 
@@ -9,6 +12,39 @@ type QuestionType = 'map_click' | 'choice' | 'text';
 
 const isQuestionType = (value: string): value is QuestionType =>
   value === 'map_click' || value === 'choice' || value === 'text';
+
+type GeoObject = { id: string; name: string };
+type MapSelection = { questionId: number; purpose: 'target' | 'context' };
+type Coordinates = { lng: number; lat: number };
+
+const isGeoObject = (value: unknown): value is GeoObject =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  typeof value.id === 'string' &&
+  'name' in value &&
+  typeof value.name === 'string';
+
+const getGeoObjects = async (search: string): Promise<GeoObject[]> => {
+  const query = new URLSearchParams({ search });
+  const data = await requestJson(`/challenges/geo-objects?${query}`);
+  if (!Array.isArray(data) || !data.every(isGeoObject)) {
+    throw new TypeError('Invalid geographic objects returned by the API');
+  }
+  return data;
+};
+
+const getGeoObjectsAt = async (coordinates: Coordinates): Promise<GeoObject[]> => {
+  const query = new URLSearchParams({
+    lng: String(coordinates.lng),
+    lat: String(coordinates.lat),
+  });
+  const data = await requestJson(`/challenges/geo-objects/at?${query}`);
+  if (!Array.isArray(data) || !data.every(isGeoObject)) {
+    throw new TypeError('Invalid geographic objects returned by the API');
+  }
+  return data;
+};
 
 type QuestionDraft = {
   id: number;
@@ -21,6 +57,12 @@ type QuestionDraft = {
   acceptedAnswers: string[];
   lat: string;
   lng: string;
+  mapContextGeoObjectId: string | null;
+  mapContextName: string;
+  contextSearch: string;
+  contextResults: GeoObject[];
+  contextLoading: boolean;
+  contextError: string | null;
 };
 
 const createQuestion = (id: number): QuestionDraft => ({
@@ -34,17 +76,32 @@ const createQuestion = (id: number): QuestionDraft => ({
   acceptedAnswers: [''],
   lat: '',
   lng: '',
+  mapContextGeoObjectId: null,
+  mapContextName: '',
+  contextSearch: '',
+  contextResults: [],
+  contextLoading: false,
+  contextError: null,
 });
 
 function ChallengeForm() {
   const id = useId();
   const nextQuestionId = useRef(1);
+  const mapRef = useRef<WorldMapRefHandle>(null);
+  const selectedMarker = useRef<Marker | null>(null);
+  const contextLookupId = useRef(0);
+  const { data: geojson, status: mapStatus, error: mapLoadError } = useGeoLayer('countries');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [questions, setQuestions] = useState<QuestionDraft[]>([createQuestion(0)]);
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mapSelection, setMapSelection] = useState<MapSelection | null>(null);
+  const [pickedCoordinates, setPickedCoordinates] = useState<Coordinates | null>(null);
+  const [pickedContext, setPickedContext] = useState<GeoObject | null>(null);
+  const [pickerError, setPickerError] = useState<string | null>(null);
+  const [isResolvingContext, setIsResolvingContext] = useState(false);
 
   const updateQuestion = (questionId: number, update: (question: QuestionDraft) => QuestionDraft) => {
     setQuestions((current) =>
@@ -55,6 +112,131 @@ function ChallengeForm() {
   const addQuestion = () => {
     const question = createQuestion(nextQuestionId.current++);
     setQuestions((current) => [...current, question]);
+  };
+
+  const openMapPicker = (questionId: number, purpose: MapSelection['purpose']) => {
+    contextLookupId.current += 1;
+    setMapSelection({ questionId, purpose });
+    setPickedCoordinates(null);
+    setPickedContext(null);
+    setPickerError(null);
+    setIsResolvingContext(false);
+    selectedMarker.current = null;
+  };
+
+  const closeMapPicker = () => {
+    contextLookupId.current += 1;
+    setMapSelection(null);
+    setPickedCoordinates(null);
+    setPickedContext(null);
+    setPickerError(null);
+    setIsResolvingContext(false);
+    selectedMarker.current = null;
+  };
+
+  const markMapLocation = (coordinates: Coordinates) => {
+    if (selectedMarker.current) {
+      mapRef.current?.remove(selectedMarker.current);
+    }
+    selectedMarker.current = mapRef.current?.addMarker(coordinates) ?? null;
+  };
+
+  const selectMapLocation = async (data: WorldMapClickEvent) => {
+    if (!mapSelection) return;
+    const coordinates = { lng: data.lngLat.lng, lat: data.lngLat.lat };
+    markMapLocation(coordinates);
+
+    if (mapSelection.purpose === 'target') {
+      setPickedCoordinates(coordinates);
+      setPickerError(null);
+      return;
+    }
+
+    const lookupId = ++contextLookupId.current;
+    setIsResolvingContext(true);
+    setPickerError(null);
+    try {
+      const results = await getGeoObjectsAt(coordinates);
+      if (lookupId !== contextLookupId.current) return;
+      if (results.length === 0) {
+        setPickerError(gameText.challengeCreator.mapContextNotFound);
+        setPickedContext(null);
+        return;
+      }
+      setPickedContext(results[0]);
+    } catch (searchError) {
+      if (lookupId !== contextLookupId.current) return;
+      setPickerError(searchError instanceof Error ? searchError.message : gameText.errors.unknown);
+      setPickedContext(null);
+    } finally {
+      if (lookupId === contextLookupId.current) {
+        setIsResolvingContext(false);
+      }
+    }
+  };
+
+  const applyMapSelection = () => {
+    if (!mapSelection) return;
+    if (mapSelection.purpose === 'target' && pickedCoordinates) {
+      updateQuestion(mapSelection.questionId, (question) => ({
+        ...question,
+        lat: String(pickedCoordinates.lat),
+        lng: String(pickedCoordinates.lng),
+      }));
+    } else if (mapSelection.purpose === 'context' && pickedContext) {
+      updateQuestion(mapSelection.questionId, (question) => ({
+        ...question,
+        mapContextGeoObjectId: pickedContext.id,
+        mapContextName: pickedContext.name,
+        contextSearch: '',
+        contextResults: [],
+        contextError: null,
+      }));
+    }
+    closeMapPicker();
+  };
+
+  const searchContext = async (questionId: number, search: string) => {
+    const trimmedSearch = search.trim();
+    if (!trimmedSearch) return;
+    updateQuestion(questionId, (question) => ({ ...question, contextLoading: true, contextError: null }));
+    try {
+      const results = await getGeoObjects(trimmedSearch);
+      updateQuestion(questionId, (question) => ({
+        ...question,
+        contextResults: results,
+        contextError: results.length === 0 ? gameText.challengeCreator.noContextResults : null,
+      }));
+    } catch (searchError) {
+      updateQuestion(questionId, (question) => ({
+        ...question,
+        contextError: searchError instanceof Error ? searchError.message : gameText.errors.unknown,
+      }));
+    } finally {
+      updateQuestion(questionId, (question) => ({ ...question, contextLoading: false }));
+    }
+  };
+
+  const selectContext = (questionId: number, object: GeoObject) => {
+    updateQuestion(questionId, (question) => ({
+      ...question,
+      mapContextGeoObjectId: object.id,
+      mapContextName: object.name,
+      contextSearch: '',
+      contextResults: [],
+      contextError: null,
+    }));
+  };
+
+  const clearContext = (questionId: number) => {
+    updateQuestion(questionId, (question) => ({
+      ...question,
+      mapContextGeoObjectId: null,
+      mapContextName: '',
+      contextSearch: '',
+      contextResults: [],
+      contextError: null,
+    }));
   };
 
   const resetForm = () => {
@@ -75,7 +257,7 @@ function ChallengeForm() {
         prompt: question.prompt.trim(),
         hint: question.hint.trim(),
         fact: question.fact.trim(),
-        mapContextGeoObjectId: null,
+        mapContextGeoObjectId: question.mapContextGeoObjectId,
       };
 
       if (question.type === 'map_click') {
@@ -118,6 +300,84 @@ function ChallengeForm() {
       setIsSaving(false);
     }
   };
+
+  if (mapSelection) {
+    const isTargetSelection = mapSelection.purpose === 'target';
+    const hasSelection = isTargetSelection ? pickedCoordinates !== null : pickedContext !== null;
+
+    return (
+      <section className={styles.picker} aria-labelledby={`${id}-map-picker-title`}>
+        <div className={styles.pickerHeader}>
+          <div>
+            <p className={styles.pickerEyebrow}>{gameText.challengeCreator.mapPickerEyebrow}</p>
+            <h2 id={`${id}-map-picker-title`}>
+              {isTargetSelection
+                ? gameText.challengeCreator.mapTargetTitle
+                : gameText.challengeCreator.mapContextTitle}
+            </h2>
+            <p>{isTargetSelection
+              ? gameText.challengeCreator.mapTargetDescription
+              : gameText.challengeCreator.mapContextDescription}
+            </p>
+          </div>
+          <button type="button" className={styles.pickerBack} onClick={closeMapPicker}>
+            {gameText.challengeCreator.backToQuestion}
+          </button>
+        </div>
+
+        {mapStatus === 'ready' ? (
+          <div className={styles.pickerMapFrame}>
+            <WorldMap
+              ref={mapRef}
+              className={styles.pickerMap}
+              geojson={geojson}
+              display={{ country: true, city: true, navigation: true }}
+              onClick={(event) => void selectMapLocation(event)}
+              aria-label={gameText.challengeCreator.mapPickerLabel}
+            />
+          </div>
+        ) : mapStatus === 'error' ? (
+          <p className={styles.error} role="alert">
+            {gameText.challengeCreator.mapLoadError(mapLoadError ?? gameText.errors.unknown)}
+          </p>
+        ) : (
+          <p className={styles.mapLoading} role="status">{gameText.challengeCreator.mapLoading}</p>
+        )}
+
+        {pickerError && <p className={styles.error} role="alert">{pickerError}</p>}
+        {isResolvingContext && (
+          <p className={styles.mapLoading} role="status">{gameText.challengeCreator.resolvingMapContext}</p>
+        )}
+        {pickedCoordinates && (
+          <p className={styles.pickedLocation} role="status">
+            {gameText.challengeCreator.selectedCoordinates(
+              pickedCoordinates.lat.toFixed(5),
+              pickedCoordinates.lng.toFixed(5),
+            )}
+          </p>
+        )}
+        {pickedContext && (
+          <p className={styles.pickedLocation} role="status">
+            {gameText.challengeCreator.selectedContext(pickedContext.name)}
+          </p>
+        )}
+
+        <div className={styles.pickerFooter}>
+          <button type="button" className={styles.pickerCancel} onClick={closeMapPicker}>
+            {gameText.challengeCreator.cancelMapSelection}
+          </button>
+          <button
+            type="button"
+            className={styles.submit}
+            disabled={!hasSelection || isResolvingContext}
+            onClick={applyMapSelection}
+          >
+            {gameText.challengeCreator.useMapSelection}
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   if (saved) {
     return (
@@ -380,8 +640,108 @@ function ChallengeForm() {
                         />
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      className={styles.mapPickerButton}
+                      onClick={() => openMapPicker(question.id, 'target')}
+                    >
+                      {gameText.challengeCreator.chooseTargetOnMap}
+                    </button>
                   </div>
                 )}
+
+                <div className={styles.contextGroup}>
+                  <div className={styles.contextHeading}>
+                    <div>
+                      <p className={styles.contextTitle}>{gameText.challengeCreator.mapContextLabel}</p>
+                      <p className={styles.helper}>{gameText.challengeCreator.mapContextHint}</p>
+                    </div>
+                    {question.mapContextGeoObjectId && (
+                      <span className={styles.contextSelected}>{question.mapContextName}</span>
+                    )}
+                  </div>
+                  {question.mapContextGeoObjectId ? (
+                    <div className={styles.contextActions}>
+                      <button
+                        type="button"
+                        className={styles.mapPickerButton}
+                        onClick={() => openMapPicker(question.id, 'context')}
+                      >
+                        {gameText.challengeCreator.changeMapContext}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.clearContext}
+                        onClick={() => clearContext(question.id)}
+                      >
+                        {gameText.challengeCreator.removeMapContext}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className={styles.contextSearchRow}>
+                        <input
+                          className={styles.input}
+                          type="search"
+                          maxLength={100}
+                          disabled={question.contextLoading}
+                          value={question.contextSearch}
+                          onChange={(event) => updateQuestion(question.id, (current) => ({
+                            ...current,
+                            contextSearch: event.target.value,
+                            contextResults: [],
+                            contextError: null,
+                          }))}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              void searchContext(question.id, question.contextSearch);
+                            }
+                          }}
+                          placeholder={gameText.challengeCreator.contextSearchPlaceholder}
+                          aria-label={gameText.challengeCreator.contextSearchLabel}
+                        />
+                        <button
+                          type="button"
+                          className={styles.contextSearchButton}
+                          disabled={!question.contextSearch.trim() || question.contextLoading}
+                          onClick={() => void searchContext(question.id, question.contextSearch)}
+                        >
+                          {question.contextLoading
+                            ? gameText.challengeCreator.searchingContext
+                            : gameText.challengeCreator.searchContext}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.mapPickerButton}
+                        onClick={() => openMapPicker(question.id, 'context')}
+                      >
+                        {gameText.challengeCreator.chooseContextOnMap}
+                      </button>
+                      {question.contextResults.length > 0 && (
+                        <div className={styles.contextResults} role="listbox" aria-label={gameText.challengeCreator.contextResultsLabel}>
+                          {question.contextResults.map((object) => (
+                            <button
+                              key={object.id}
+                              type="button"
+                              role="option"
+                              aria-selected={false}
+                              className={styles.contextResult}
+                              onClick={() => selectContext(question.id, object)}
+                            >
+                              <span aria-hidden="true">⌖</span>
+                              {object.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {question.contextError && (
+                        <p className={styles.error} role="alert">{question.contextError}</p>
+                      )}
+                    </>
+                  )}
+                </div>
 
                 <div className={styles.optionalFields}>
                   <div className={styles.field}>
@@ -433,7 +793,11 @@ function ChallengeForm() {
 
       <div className={styles.formFooter}>
         <span>{gameText.challengeCreator.requiredFieldsHint}</span>
-        <button type="submit" className={styles.submit} disabled={isSaving}>
+        <button
+          type="submit"
+          className={styles.submit}
+          disabled={isSaving || questions.some((question) => question.contextLoading)}
+        >
           {isSaving ? gameText.challengeCreator.saving : gameText.challengeCreator.submit}
           {!isSaving && <span aria-hidden="true">→</span>}
         </button>
