@@ -24,6 +24,7 @@ import {
   QuestionPanel,
   ResultSummary,
   TextAnswerPanel,
+  Modal,
 } from '@meridiani/components';
 import type {
   LeaderboardContent,
@@ -99,6 +100,7 @@ function Game() {
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isCustomChallengeOpen, setIsCustomChallengeOpen] = useState(false);
 
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -232,8 +234,6 @@ function Game() {
       }
     }
   };
-
-  const customChallenge = async () => {}
 
   const selectMapLocation = (data: WorldMapClickEvent) => {
     if (isQuizMapQuestion) {
@@ -739,7 +739,7 @@ function Game() {
         </FloatingPanel>
       )}
       <CardsModal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && !isCustomChallengeOpen}
         backButton={
           gameState === 'selecting'
             ? {
@@ -774,7 +774,7 @@ function Game() {
               </Card>
             ))}
 
-            <Card key="static-card" onClick={() => void customChallenge()}>
+            <Card key="static-card" onClick={() => setIsCustomChallengeOpen(true)}>
               <span className={styles.cardIcon}>{gameText.modes.customChallenge.icon}</span>
               <span className={styles.cardTitle}>{gameText.modes.customChallenge.name}</span>
               <span className={styles.cardDescription}>{gameText.modes.customChallenge.description}</span>
@@ -783,6 +783,25 @@ function Game() {
           </>
         )}
       </CardsModal>
+      {isCustomChallengeOpen && (
+        <>
+          <Modal>
+            <FloatingPanel position="center" priority="high" className={styles.customChallengePanel}>
+              <div className={styles.customChallengeBack}>
+                <GameButton
+                  type="back"
+                  label={gameText.controls.back}
+                  onClick={() => setIsCustomChallengeOpen(false)}
+                />
+              </div>
+              <p className={styles.customChallengeEyebrow}>{gameText.modes.customChallenge.eyebrow}</p>
+              <h1 className={styles.customChallengeTitle}>{gameText.modes.customChallenge.title}</h1>
+              <p className={styles.customChallengeDescription}>{gameText.modes.customChallenge.modalDescription}</p>
+            </FloatingPanel>
+          </Modal>
+        </>
+      )}
+      
       {isAuthOpen && (
         <AuthDialog onClose={() => setIsAuthOpen(false)} onLogin={auth.login} onRegister={auth.register} />
       )}

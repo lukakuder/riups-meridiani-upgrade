@@ -33,9 +33,12 @@ export const gameText = {
     },
     customChallenge: {
       name: 'Generiraj svoj izziv',
-      description: 'Ustvari izziv po tvoji meri.',
+      description: 'Ustvari izziv po svojih željah.',
       icon: '🛠️',
       action: 'Ustvari izziv',
+      eyebrow: 'SI PRIPRAVLJEN NA NEKAJ NOVEGA?',
+      title: 'Generiraj nov izziv',
+      modalDescription: 'po svojih željah',
     },
     startAction: 'Začni igrati',
     loadingAction: 'Nalaganje vprašanj…',
