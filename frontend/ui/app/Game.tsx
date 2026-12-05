@@ -52,6 +52,7 @@ import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
 import { QuestionType, type LngLat } from '@/api/types';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import FollowingPanel from './FollowingPanel';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
 const LEADERBOARD_CONTENT: LeaderboardContent = {
@@ -687,18 +688,7 @@ function Game() {
           )}
         </>
       )}
-      {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && (
-        <Leaderboards
-          entries={leaderboards}
-          currentPlayerName={currentPlayer}
-          content={LEADERBOARD_CONTENT}
-          tabs={LEADERBOARD_TABS}
-          activeTabId={String(leaderboardModeId)}
-          onTabChange={selectLeaderboardMode}
-          isLoading={isLoadingLeaderboards}
-          loadingLabel={<AppLoadingSpinner label={gameText.leaderboard.loadingState} />}
-        />
-      )}
+      {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && <FollowingPanel user={auth.user} />}
       {quizQuestion?.kind === 'choice' && (
         <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
           <MultipleChoicePanel

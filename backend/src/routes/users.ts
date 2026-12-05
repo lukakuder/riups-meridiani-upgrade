@@ -64,11 +64,32 @@ usersRouter.delete("/:id/follow", async (req, res) => {
     res.status(400).json({ error: "Neveljaven uporabnik" });
     return;
   }
+
   await db
     .delete(follows)
     .where(and(
       eq(follows.followerId, res.locals.userId),
       eq(follows.followedId, followedId),
     ));
+
   res.json({ isFollowing: false });
+});
+
+usersRouter.post("/:id/follow", async (req, res) => {
+  const followedId = req.params.id;
+  if (!isValidUserId(followedId) || followedId === res.locals.userId) {
+    res.status(400).json({ error: "Temu uporabniku ne moreš slediti" });
+    return;
+  }
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, followedId));
+  if (!user) {
+    res.status(404).json({ error: "Uporabnik ne obstaja" });
+    return;
+  }
+  await db
+    .insert(follows)
+    .values({ followerId: res.locals.userId, followedId })
+    .onConflictDoNothing();
+
+  res.json({ isFollowing: true });
 });

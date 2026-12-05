@@ -16,7 +16,7 @@ app.use(cors({ origin: process.env.CORS_ORIGIN ?? "http://localhost:3000" }));
 app.use(express.json());
 
 app.use("/api/auth", authRouter);
-app.use("/api/users", usersRouter);
+app.use("/api/users", usersRouter); 
 app.use("/api/questions", questionsRouter);
 app.use("/api/leaderboard", leaderboardRouter);
 app.use("/api/country-guess", countryGuessRouter);
