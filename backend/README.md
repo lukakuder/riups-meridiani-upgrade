@@ -48,6 +48,14 @@ API je na voljo na `http://localhost:8080/api`.
 | `POST /api/auth/register` | Ustvari račun in vrne žeton ter uporabnika |
 | `POST /api/auth/login` | Preveri e-pošto in geslo ter vrne žeton in uporabnika |
 | `GET /api/auth/me` | Vrne prijavljenega uporabnika, potreben je žeton |
+| `GET /api/challenges/geo-objects?search=...` | Poišče geografske objekte za vprašanja izziva, potreben je žeton |
+| `GET /api/challenges/mine` | Vrne uporabnikove izzive in število vprašanj, potreben je žeton |
+| `POST /api/challenges` | Ustvari izziv z vprašanji v eni transakciji, potreben je žeton |
+| `GET /api/challenges/:id` | Vrne izziv za urejanje, skupaj s pravilnimi odgovori, potreben je žeton lastnika |
+| `PATCH /api/challenges/:id` | Zamenja podatke in celoten urejen seznam vprašanj, potreben je žeton lastnika |
+| `DELETE /api/challenges/:id` | Izbriše izziv in njegova vprašanja, potreben je žeton lastnika |
+| `GET /api/challenges/:id/play` | Vrne vprašanja brez pravilnih odgovorov, potreben je žeton lastnika |
+| `POST /api/challenges/:id/questions/:questionId/answer` | Preveri odgovor samo za vprašanje tega izziva, potreben je žeton lastnika |
 | `GET /api/questions?type=capitals\|cities\|countries\|rivers` | Vrne do 10 naključnih vprašanj brez pravilnega odgovora |
 | `POST /api/questions/check` | Preveri odgovor ter vrne točke, točko za prikaz (`correctAnswer`), ime objekta (`locationName`), njegovo geometrijo (`geometry`) in odgovoru najbližjo točko na njej (`nearestPoint`) |
 | `GET /api/leaderboard?gameModeId=1` | Za zdaj vrne prazen seznam, ker rezultatov še ne shranjujemo |
@@ -105,6 +113,60 @@ Zahteve za vnos:
 Nov endpoint zaščitiš z middlewarom `requireAuth` iz `src/auth.ts`, id uporabnika je nato v `res.locals.userId`.
 
 Za podpisovanje žetonov je potrebna nastavitev `JWT_SECRET` z vsaj 32 znaki, brez nje se strežnik ne zažene. Vrednost za razvoj je v `.env.example`.
+
+## Uporabniški izzivi
+
+Izzivi so ločeni od seedanih tabel `questions`, `multiple_choice_questions` in `text_answer_questions`. Seed teh tabel ne upravlja z uporabniškimi izzivi.
+
+| Tabela | Kaj hrani |
+| --- | --- |
+| `challenges` | Lastnika, naslov in opis izziva |
+| `challenge_questions` | Urejena vprašanja (`position`), vrsto odgovora, besedilo in neobvezni objekt za kontekst na zemljevidu |
+| `challenge_question_options` | Možnosti za vprašanja z izbiro; natanko ena je pravilna |
+| `challenge_question_accepted_answers` | Vse sprejete različice prostega odgovora |
+
+Podprte vrste vprašanj so:
+
+- `map_click`: uporabnik poda ciljno koordinato, po želji tudi obstoječi ciljni geografski objekt. Igralni endpoint cilja ne razkrije pred odgovorom.
+- `choice`: od 2 do 10 možnosti, natanko ena pravilna.
+- `text`: od 1 do 20 sprejetih odgovorov. Primerjava ne razlikuje velikih črk, šumnikov in odvečnih presledkov.
+
+Vsaka vrsta lahko vsebuje `mapContextGeoObjectId`; ta geografski objekt je v igralnem odgovoru vrnjen kot kontekst zemljevida. Če polje izpustiš, lahko frontend zemljevid prikaže samo kot neinteraktivno ozadje. Pri `map_click` je cilj ločen od konteksta in ni poslan pred odgovorom.
+
+Vsi izzivi so trenutno zasebni in dostopni samo njihovemu lastniku. Ustvarjanje in urejanje zahtevata vsaj eno vprašanje; `PATCH` zamenja celoten seznam vprašanj, položaji pa se dodelijo po vrstnem redu v poslanem polju. Vse povezane vrstice se zapišejo oziroma zamenjajo transakcijsko.
+
+Primer telesa za ustvarjanje:
+
+```json
+{
+  "title": "Evropa",
+  "description": "Kratek geografski kviz",
+  "questions": [
+    {
+      "type": "map_click",
+      "prompt": "Označi Ljubljano",
+      "target": { "lng": 14.5058, "lat": 46.0569 },
+      "targetGeoObjectId": "ljubljana"
+    },
+    {
+      "type": "choice",
+      "prompt": "Katera država meji na Slovenijo?",
+      "mapContextGeoObjectId": "slovenia",
+      "options": [
+        { "value": "Avstrija", "isCorrect": true },
+        { "value": "Španija", "isCorrect": false }
+      ]
+    },
+    {
+      "type": "text",
+      "prompt": "Kako se imenuje glavno mesto Francije?",
+      "acceptedAnswers": ["Pariz"]
+    }
+  ]
+}
+```
+
+`GET /api/challenges/:id` je namenjen urejanju in zato vrne pravilne odgovore lastniku. Za igranje uporabi `/play`, ki vrne samo možnosti in javne podatke, nato pa pošlji odgovor na pot z `:questionId`. Klic odgovora preveri, da vprašanje pripada izzivu in da je izziv last uporabnika.
 
 ## Ukazi
 
