@@ -36,6 +36,18 @@ export const users = pgTable(
   ],
 );
 
+export const follows = pgTable(
+  "follows",
+  {
+    // kdo sledi
+    followerId: uuid("follower_id").notNull().references(() => users.id, {onDelete: "cascade"}),
+    //komu sledi
+    followedId: uuid("followed_id").notNull().references(() => users.id, {onDelete: "cascade"}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followedId] })],
+);
+
 export const questionCategory = pgEnum("question_category", [
   "capitals",
   "countries",
