@@ -243,6 +243,7 @@ button.account:hover {
 .profilePageModal.profilePageModal {
   height: calc(100dvh - 6rem);
   box-sizing: border-box;
+  overflow-y: auto;
   padding-top: 2.5rem;
   padding-bottom: 1.125rem;
 }

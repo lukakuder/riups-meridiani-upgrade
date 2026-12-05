@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gameText } from './gameText';
 import styles from './page.module.css';
 import EditProfileForm from './EditProfileForm';
+import ChallengeForm from './ChallengeForm';
 
 type AccountControlsProps = {
   user: AuthUser | null;
@@ -144,12 +145,14 @@ function AccountControls({ user, onLogin, onLogout, onUpdateProfile }: AccountCo
       className={profilePage === 'edit' ? undefined : styles.profilePageModal}
       overlayClassName={styles.profilePageOverlay}
       title={profilePageTitle}
+      description={profilePage === 'create' ? gameText.challengeCreator.intro : undefined}
       backButton={{
         onClick: closeProfilePage,
         label: gameText.profile.backLabel,
       }}
     >
       {profilePage === 'edit' && <EditProfileForm user={user} onSave={onUpdateProfile} />}
+      {profilePage === 'create' && <ChallengeForm />}
     </CardsModal>
     </>
   );
