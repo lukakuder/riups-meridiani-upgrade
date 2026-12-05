@@ -82,6 +82,17 @@ const DEFAULT_DISPLAY: WorldMapDisplay = { country: true };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : gameText.errors.unknown);
 
+const CONTINENTS = ['europe', 'asia', 'africa', 'oceania', 'northAmerica', 'southAmerica'] as const;
+type Continent = (typeof CONTINENTS)[number];
+type ChallengeRegion = 'slovenia' | 'world';
+type ChallengeGameType = 'cities' | 'rivers' | 'lakes' | 'capitals' | 'countries' | 'seas';
+
+const CHALLENGE_GAME_TYPES: Record<ChallengeRegion | 'continents', readonly ChallengeGameType[]> = {
+  slovenia: ['cities'],
+  world: ['capitals', 'countries'],
+  continents: ['capitals', 'countries'],
+};
+
 function Game() {
   const [game, dispatch] = useGame();
   const auth = useAuth();
@@ -100,7 +111,13 @@ function Game() {
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+
   const [isCustomChallengeOpen, setIsCustomChallengeOpen] = useState(false);
+  const [challengeRegion, setChallengeRegion] = useState<ChallengeRegion | null>(null);
+  const [challengeContinents, setChallengeContinents] = useState<Continent[]>([]);
+  const [challengeGameType, setChallengeGameType] = useState<ChallengeGameType | null>(null);
+  const challengeRegionKind = challengeRegion ?? (challengeContinents.length > 0 ? 'continents' : null);
+  const challengeGameTypes = challengeRegionKind ? CHALLENGE_GAME_TYPES[challengeRegionKind] : [];
 
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -531,6 +548,31 @@ function Game() {
     setLeaderboardError(null);
   };
 
+  const closeCustomChallenge = () => {
+    setIsCustomChallengeOpen(false);
+    setChallengeRegion(null);
+    setChallengeContinents([]);
+    setChallengeGameType(null);
+  };
+
+  const selectChallengeRegion = (region: ChallengeRegion) => {
+    setChallengeRegion(region);
+    setChallengeContinents([]);
+    setChallengeGameType(null);
+  };
+
+  const toggleChallengeContinent = (continent: Continent) => {
+    const next = challengeContinents.includes(continent) ? challengeContinents.filter((c) => c !== continent) : [...challengeContinents, continent];
+    if (challengeRegion || next.length === 0) setChallengeGameType(null);
+
+    setChallengeRegion(null);
+    setChallengeContinents(next);
+  };
+
+  const startCustomChallenge = () => {
+    // TODO: izziv generiramo iz challengeRegion / challengeContinents / challengeGameType
+  };
+
   return (
     <main className={styles.shell}>
       <div className={styles.map}>
@@ -784,22 +826,79 @@ function Game() {
         )}
       </CardsModal>
       {isCustomChallengeOpen && (
-        <>
-          <Modal>
-            <FloatingPanel position="center" priority="high" className={styles.customChallengePanel}>
-              <div className={styles.customChallengeBack}>
-                <GameButton
-                  type="back"
-                  label={gameText.controls.back}
-                  onClick={() => setIsCustomChallengeOpen(false)}
-                />
-              </div>
-              <p className={styles.customChallengeEyebrow}>{gameText.modes.customChallenge.eyebrow}</p>
-              <h1 className={styles.customChallengeTitle}>{gameText.modes.customChallenge.title}</h1>
-              <p className={styles.customChallengeDescription}>{gameText.modes.customChallenge.modalDescription}</p>
-            </FloatingPanel>
-          </Modal>
-        </>
+        <Modal>
+          <FloatingPanel position="center" priority="high" className={styles.customChallengePanel}>
+            <div className={styles.customChallengeBack}>
+              <GameButton type="back" label={gameText.controls.back} onClick={closeCustomChallenge} />
+            </div>
+            <p className={styles.customChallengeEyebrow}>{gameText.modes.customChallenge.eyebrow}</p>
+            <h1 className={styles.customChallengeTitle}>{gameText.modes.customChallenge.title}</h1>
+            <p className={styles.customChallengeDescription}>{gameText.modes.customChallenge.modalDescription}</p>
+
+            <h2 className={styles.customChallengeSection}>{gameText.modes.customChallenge.regionTitle}</h2>
+            <div className={styles.customChallengeOptions}>
+              {(['slovenia', 'world'] as const).map((region) => (
+                <Card
+                  key={region}
+                  aria-pressed={challengeRegion === region}
+                  className={[
+                    styles.customChallengeOption,
+                    challengeRegion === region ? styles.customChallengeSelected : '',
+                  ].join(' ')}
+                  onClick={() => selectChallengeRegion(region)}
+                >
+                  <span className={styles.cardTitle}>{gameText.modes.customChallenge.regions[region]}</span>
+                </Card>
+              ))}
+              {CONTINENTS.map((continent) => (
+                <Card
+                  key={continent}
+                  aria-pressed={challengeContinents.includes(continent)}
+                  className={[
+                    styles.customChallengeOption,
+                    challengeContinents.includes(continent) ? styles.customChallengeSelected : '',
+                  ].join(' ')}
+                  onClick={() => toggleChallengeContinent(continent)}
+                >
+                  <span className={styles.cardTitle}>{gameText.modes.customChallenge.regions[continent]}</span>
+                </Card>
+              ))}
+            </div>
+
+            {challengeRegionKind && (
+              <>
+                <h2 className={styles.customChallengeSection}>{gameText.modes.customChallenge.gameTypeTitle}</h2>
+                <div className={styles.customChallengeOptions}>
+                  {challengeGameTypes.map((type) => (
+                    <Card
+                      key={type}
+                      aria-pressed={challengeGameType === type}
+                      className={[
+                        styles.customChallengeOption,
+                        challengeGameType === type ? styles.customChallengeSelected : '',
+                      ].join(' ')}
+                      onClick={() => setChallengeGameType(type)}
+                    >
+                      <span className={styles.cardTitle}>{gameText.modes.customChallenge.gameTypes[type].name}</span>
+                      <span className={styles.cardDescription}>
+                        {gameText.modes.customChallenge.gameTypes[type].description}
+                      </span>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className={styles.customChallengeFooter}>
+              <GameButton
+                type="start"
+                label={gameText.modes.startAction}
+                disabled={!challengeRegionKind || !challengeGameType}
+                onClick={startCustomChallenge}
+              />
+            </div>
+          </FloatingPanel>
+        </Modal>
       )}
       
       {isAuthOpen && (
