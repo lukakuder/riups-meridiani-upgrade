@@ -250,6 +250,7 @@ const containsPoint = (
 const createMap = (
   container: HTMLDivElement,
   { display, geojson }: MapProps,
+  getGeojson: () => FeatureCollection<Geometry, GeoJsonProperties> = () => geojson,
 ): MapGL => {
   const map = new MapGL({
     container,
@@ -295,7 +296,7 @@ const createMap = (
 
     map.addSource('data', {
       type: 'geojson',
-      data: geojson,
+      data: getGeojson(),
     });
 
     map.addLayer({
@@ -379,8 +380,15 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
   }, [onClick, onLoaded, geojson]);
 
   useEffect(() => {
+    const source = mapInstance.current?.getSource('data');
+    if (source && 'setData' in source) {
+      (source as { setData: (data: typeof geojson) => void }).setData(geojson);
+    }
+  }, [geojson]);
+
+  useEffect(() => {
     if (mapContainer.current && !mapInstance.current) {
-      const instance = createMap(mapContainer.current, { display, geojson });
+      const instance = createMap(mapContainer.current, { display, geojson }, () => geojsonRef.current);
 
       instance.on('idle', () => handlersRef.current.onLoaded?.());
       instance.on('click', (event) => {

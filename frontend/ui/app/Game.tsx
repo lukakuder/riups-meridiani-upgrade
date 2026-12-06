@@ -527,8 +527,9 @@ function Game() {
   }, [isCountryGuessRunning, dispatch]);
 
   useEffect(() => {
+    if (!isMapReady) return;
     mapRef.current?.highlightCountries(highlightedCountries);
-  }, [highlightedCountries]);
+  }, [highlightedCountries, isMapReady]);
 
   useEffect(() => {
     const requestId = ++leaderboardRequestId.current;
