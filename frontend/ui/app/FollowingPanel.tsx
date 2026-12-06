@@ -147,15 +147,16 @@ function FollowingPanel({
         title={openedUser ? gameText.following.quizzesTitle(openedUser.username) : ''}
         backButton={{ onClick: () => setOpenedUser(null), label: gameText.following.backLabel }}
       >
-        {isLoadingChallenges ? (
-          <p className={styles.muted} role="status">{gameText.following.challengesLoading}</p>
-        ) : challengesError ? (
-          <p className={styles.challengeError} role="alert">{challengesError}</p>
-        ) : challenges.length === 0 ? (
-          <p className={styles.muted}>{gameText.following.challengesEmpty}</p>
-        ) : (
-          challenges.map((challenge) => (
-            <article key={challenge.id} className={styles.challenge}>
+        <div className={styles.challenges}>
+          {isLoadingChallenges ? (
+            <p className={styles.muted} role="status">{gameText.following.challengesLoading}</p>
+          ) : challengesError ? (
+            <p className={styles.challengeError} role="alert">{challengesError}</p>
+          ) : challenges.length === 0 ? (
+            <p className={styles.empty}>{gameText.following.challengesEmpty}</p>
+          ) : (
+            challenges.map((challenge) => (
+              <article key={challenge.id} className={styles.challenge}>
               <div>
                 <h2>{challenge.title}</h2>
                 {challenge.description && <p>{challenge.description}</p>}
@@ -171,9 +172,10 @@ function FollowingPanel({
               >
                 {gameText.following.playChallenge}
               </button>
-            </article>
-          ))
-        )}
+              </article>
+            ))
+          )}
+        </div>
       </CardsModal>
     </>
   );

@@ -685,31 +685,18 @@ function Game() {
       )}
       {gameState === 'ready' && !isHelpOpen && (
         <FloatingPanel position="top-left" priority="high" className={styles.readyControls}>
-          <GameButton
-            type="help"
-            label={gameText.instructions.eyebrow}
-            hover
-            onClick={() => setIsHelpOpen(true)}
-          />
-          <GameButton
-            type="next"
-            label={gameText.quiz.testButton}
-            hover
-            onClick={async () => {
-              clearMap();
-              setQuizCoordinates(null);
-              setQuizMapFeedback(undefined);
-              setQuizResult(undefined);
-              setQuizIndex(0);
-              setQuizQuestions(await getQuizQuestions('capitals'));
-            }}
-          />
           <AccountControls
             user={auth.user}
             onLogin={() => setIsAuthOpen(true)}
             onLogout={auth.logout}
             onUpdateProfile={auth.updateProfile}
             onPlayChallenge={setPlayingChallenge}
+          />
+          <GameButton
+            type="help"
+            label={gameText.instructions.eyebrow}
+            hover
+            onClick={() => setIsHelpOpen(true)}
           />
         </FloatingPanel>
       )}

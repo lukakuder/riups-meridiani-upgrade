@@ -126,3 +126,17 @@
   background: var(--color-surface); 
   color: var(--color-text); 
 }
+
+.challenges {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 1.5rem;
+}
+
+.empty {
+  margin: 1rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
