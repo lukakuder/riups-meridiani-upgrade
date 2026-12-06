@@ -51,7 +51,9 @@ import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
 import { QuestionType, type LngLat } from '@/api/types';
+import type { ChallengeSummary } from '@/api/challengesService';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import ChallengePlayer from './ChallengePlayer';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
 const LEADERBOARD_CONTENT: LeaderboardContent = {
@@ -99,6 +101,7 @@ function Game() {
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [playingChallenge, setPlayingChallenge] = useState<ChallengeSummary | null>(null);
 
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -622,6 +625,7 @@ function Game() {
             onLogin={() => setIsAuthOpen(true)}
             onLogout={auth.logout}
             onUpdateProfile={auth.updateProfile}
+            onPlayChallenge={setPlayingChallenge}
           />
         </FloatingPanel>
       )}
@@ -773,6 +777,13 @@ function Game() {
       </CardsModal>
       {isAuthOpen && (
         <AuthDialog onClose={() => setIsAuthOpen(false)} onLogin={auth.login} onRegister={auth.register} />
+      )}
+      {playingChallenge && (
+        <ChallengePlayer
+          challengeId={playingChallenge.id}
+          title={playingChallenge.title}
+          onExit={() => setPlayingChallenge(null)}
+        />
       )}
       <footer className={styles.projectFooter}>
         <strong>{gameText.footer.name}</strong>

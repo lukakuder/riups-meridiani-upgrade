@@ -65,11 +65,28 @@ const isInsideRing = ({ lng, lat }: LngLat, ring: Position[]) => {
   return inside;
 };
 
+const isInsidePolygon = ({ lng, lat }: LngLat, [outer, ...holes]: Position[][]) =>
+  isInsideRing({ lng, lat }, outer) && !holes.some((hole) => isInsideRing({ lng, lat }, hole));
+
+const isInsidePolygons = (from: LngLat, polygons: Position[][][]) =>
+  polygons.some((rings) => isInsidePolygon(from, rings));
+
+export const pointInArea = (from: LngLat, geometry: Geometry): boolean => {
+  switch (geometry.type) {
+    case "Polygon":
+      return isInsidePolygons(from, [geometry.coordinates]);
+    case "MultiPolygon":
+      return isInsidePolygons(from, geometry.coordinates);
+    case "GeometryCollection":
+      return geometry.geometries.some((part) => pointInArea(from, part));
+    default:
+      return false;
+  }
+};
+
 // Prvi obroč je zunanja meja, ostali so luknje
 const nearestOnPolygons = (from: LngLat, polygons: Position[][][]): NearestPoint => {
-  const isInside = polygons.some(
-    ([outer, ...holes]) => isInsideRing(from, outer) && !holes.some((hole) => isInsideRing(from, hole)),
-  );
+  const isInside = isInsidePolygons(from, polygons);
   return isInside
     ? { distanceKm: 0, point: from }
     : closest(polygons.flatMap((rings) => rings.map((ring) => nearestOnLine(from, ring))));
