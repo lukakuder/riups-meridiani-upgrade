@@ -42,7 +42,7 @@ import {
 import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/services/questionsService';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
 import { GAME_MODES, type GameMode, type GamePhase, type QuestionResult, useGame } from './useGame';
-import { useAuth } from './useAuth';
+import { useAuth } from './useAuth'; 
 import AccountControls from './AccountControls';
 import AppLoadingSpinner from './AppLoadingSpinner';
 import AuthDialog from './AuthDialog';
@@ -51,11 +51,16 @@ import styles from './page.module.css';
 import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
-import { QuestionType, type LngLat } from '@/api/types';
+import { type LngLat } from '@/api/types';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
 import { checkChallengeAnswer, getChallengeQuestions } from '@/api/apiQuestionsService';
 import { type Question } from '@/api/types';
 setWorkerUrl('maplibre-gl-worker.mjs');
+
+import {
+  CONTINENTS, type Continent, type ChallengeRegion, type ChallengeGameType,
+  CHALLENGE_GAME_TYPES, CHALLENGE_TYPE_CATEGORIES,
+} from "@/api/types";
 
 const LEADERBOARD_CONTENT: LeaderboardContent = {
   ...gameText.leaderboard,
@@ -83,26 +88,6 @@ const STOPWATCH_INTERVAL_MS = 100;
 const DEFAULT_DISPLAY: WorldMapDisplay = { country: true };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : gameText.errors.unknown);
-
-const CONTINENTS = ['europe', 'asia', 'africa', 'oceania', 'northAmerica', 'southAmerica'] as const;
-type Continent = (typeof CONTINENTS)[number];
-type ChallengeRegion = 'slovenia' | 'world';
-type ChallengeGameType = 'cities' | 'rivers' | 'lakes' | 'capitals' | 'countries' | 'seas';
-
-const CHALLENGE_GAME_TYPES: Record<ChallengeRegion | 'continents', readonly ChallengeGameType[]> = {
-  slovenia: ['cities'],
-  world: ['capitals', 'countries', 'cities'],
-  continents: ['capitals', 'countries', 'cities'],
-};
-
-const CHALLENGE_TYPE_CATEGORIES: Record<ChallengeGameType, string> = {
-  cities: 'city',
-  rivers: 'river',
-  lakes: 'lake',
-  capitals: 'capital',
-  countries: 'country',
-  seas: 'sea',
-};
 
 function Game() {
   const [game, dispatch] = useGame();
@@ -185,6 +170,12 @@ function Game() {
   );
 
   useEffect(() => {
+    if (isCountryGuess) {
+      console.log('highlight', { isMapReady, phase: game.phase, highlightedCountries });
+    }
+  }, [isCountryGuess, isMapReady, game.phase, highlightedCountries]);
+
+  useEffect(() => {
     gameStateRef.current = game.phase;
   }, [game.phase]);
 
@@ -264,6 +255,22 @@ function Game() {
       }
     }
   };
+
+  const startPredeterminedQuiz = async (mode: GameMode) => {
+    if (game.loadingModeId !== null) return;
+
+    const loader =
+      mode.kind === "map" && mode.preset
+        ? () =>
+            getChallengeQuestions(
+              CHALLENGE_TYPE_CATEGORIES[mode.preset!.category],
+              mode.preset!.regions,
+            )
+        : undefined;
+
+    await selectMode(mode, loader);
+  };
+
 
   const selectMapLocation = (data: WorldMapClickEvent) => {
     if (isQuizMapQuestion) {
@@ -831,7 +838,7 @@ function Game() {
         {!game.activeMode && (
           <>
             {GAME_MODES.map((mode) => (
-              <Card key={mode.name} onClick={() => void selectMode(mode)}>
+              <Card key={mode.name} onClick={() => void startPredeterminedQuiz(mode)}>
                 <span className={styles.cardIcon}>{mode.icon}</span>
                 <span className={styles.cardTitle}>{mode.name}</span>
                 <span className={styles.cardDescription}>{mode.description}</span>

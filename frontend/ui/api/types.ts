@@ -5,6 +5,8 @@ import type {
   Geometry,
   Position,
 } from 'geojson';
+import type { WorldMapDisplay } from "@meridiani/components";
+
 
 export interface LngLat {
   lng: number;
@@ -100,13 +102,6 @@ export interface CountryGuessResult {
   }[];
 }
 
-export enum QuestionType {
-  CAPITALS = 'capitals',
-  CITIES = 'cities',
-  COUNTRIES = 'countries',
-  RIVERS = 'rivers',
-}
-
 export interface UpdateProfileData {
   email: string;
   username: string;
@@ -116,3 +111,38 @@ export type GeoJsonPosition = Position;
 export type GeoJsonGeometry = Geometry;
 export type GeoJsonFeature = Feature<Geometry, GeoJsonProperties>;
 export type MapGeoData = FeatureCollection<Geometry, GeoJsonProperties>;
+
+export const CONTINENTS = ['europe', 'asia', 'africa', 'oceania', 'northAmerica', 'southAmerica'] as const;
+export type Continent = (typeof CONTINENTS)[number];
+export type ChallengeRegion = 'slovenia' | 'world';
+export type ChallengeGameType = 'cities' | 'rivers' | 'lakes' | 'capitals' | 'countries' | 'seas';
+
+export const CHALLENGE_GAME_TYPES: Record<ChallengeRegion | 'continents', readonly ChallengeGameType[]> = {
+  slovenia: ['cities'],
+  world: ['capitals', 'countries', 'cities'],
+  continents: ['capitals', 'countries', 'cities'],
+};
+
+export const CHALLENGE_TYPE_CATEGORIES: Record<ChallengeGameType, string> = {
+  cities: 'city',
+  rivers: 'river',
+  lakes: 'lake',
+  capitals: 'capital',
+  countries: 'country',
+  seas: 'sea',
+};
+
+export type GameModePreset = {
+  category: ChallengeGameType;
+  regions?: string[];
+};
+
+export type GameMode = {
+  id: number;
+  name: string;
+  description: string;
+  icon: string;
+  kind: 'map' | 'countryGuess';
+  display: WorldMapDisplay;
+  preset?: GameModePreset;
+};
