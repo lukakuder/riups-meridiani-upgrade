@@ -377,6 +377,84 @@ button.account:focus-visible,
   font-weight: 800;
 }
 
+.customChallengePanel {
+  position: absolute;
+  width: min(100%, 68rem);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: var(--border-glass);
+  border-radius: 1.5rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
+  text-align: center;
+}
+
+.customChallengeBack {
+  position: absolute;
+  top: 3rem;
+  left: 3rem;
+}
+
+.customChallengeEyebrow {
+  margin: 0 0 0.5rem;
+  color: #526bc0;
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+}
+
+.customChallengeTitle {
+  margin: 0;
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+}
+
+.customChallengeDescription {
+  margin: 0.65rem 0 0;
+  color: var(--color-muted);
+}
+
+.customChallengeSection {
+  margin: 2rem 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.customChallengeOptions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+
+.customChallengeFooter {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.customChallengeOption.customChallengeOption {
+  justify-content: center;
+  min-height: auto;
+  padding: 0.95rem 1.1rem;
+}
+
+.customChallengeOption .cardTitle {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.customChallengeOption .cardDescription {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.customChallengeSelected.customChallengeSelected {
+  border-color: #526bc0;
+  background: #eef2ff;
+  box-shadow: 0 0 0 1px #526bc0;
+}
+
 @media (max-width: 600px) {
   .cardIcon {
     margin-bottom: 0.7rem;

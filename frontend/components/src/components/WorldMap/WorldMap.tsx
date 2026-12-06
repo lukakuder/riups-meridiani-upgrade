@@ -109,7 +109,7 @@ export interface WorldMapRefHandle {
   remove: (r: Marker | Popup) => void;
   addMarker: (lngLat: LngLat) => Marker | null;
   addPopup: (lngLat: LngLat, content: string) => Popup | null;
-  clear: () => void;
+  clear: (options?: { keepView?: boolean }) => void;
   highlightCountries: (countries: string[] | null) => void;
   showAnswerLocation: (lngLat: LngLat) => void;
   // Nariše črto ali območje pravilnega odgovora. Kliči pred ostalimi add* metodami, da prevzamejo njegovo barvo.
@@ -250,6 +250,7 @@ const containsPoint = (
 const createMap = (
   container: HTMLDivElement,
   { display, geojson }: MapProps,
+  getGeojson: () => FeatureCollection<Geometry, GeoJsonProperties> = () => geojson,
 ): MapGL => {
   const map = new MapGL({
     container,
@@ -295,7 +296,7 @@ const createMap = (
 
     map.addSource('data', {
       type: 'geojson',
-      data: geojson,
+      data: getGeojson(),
     });
 
     map.addLayer({
@@ -379,8 +380,15 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
   }, [onClick, onLoaded, geojson]);
 
   useEffect(() => {
+    const source = mapInstance.current?.getSource('data');
+    if (source && 'setData' in source) {
+      (source as { setData: (data: typeof geojson) => void }).setData(geojson);
+    }
+  }, [geojson]);
+
+  useEffect(() => {
     if (mapContainer.current && !mapInstance.current) {
-      const instance = createMap(mapContainer.current, { display, geojson });
+      const instance = createMap(mapContainer.current, { display, geojson }, () => geojsonRef.current);
 
       instance.on('idle', () => handlersRef.current.onLoaded?.());
       instance.on('click', (event) => {
@@ -420,7 +428,7 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
         }
         element.remove();
       },
-      clear: () => {
+      clear: ({ keepView = false } = {}) => {
         markers.current.forEach((marker) => marker.remove());
         popups.current.forEach((popup) => popup.remove());
         markers.current = [];
@@ -444,11 +452,9 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
           map.setFilter('highlight-line', NOTHING_FILTER);
         }
 
-        map?.easeTo({
-          center: INITIAL_VIEW.center,
-          zoom: INITIAL_VIEW.zoom,
-          duration: 650,
-        });
+        if (!keepView) {
+          map?.easeTo({ center: INITIAL_VIEW.center, zoom: INITIAL_VIEW.zoom, duration: 650 });
+        }
       },
       showAnswerLocation: (lngLat: LngLat) => {
         const map = mapInstance.current;

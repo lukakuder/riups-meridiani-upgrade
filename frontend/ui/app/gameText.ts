@@ -6,30 +6,59 @@ export const gameText = {
     description: 'Razišči Evropo z interaktivnimi kvizi na zemljevidu.',
   },
   modes: {
-    capitalCities: {
-      name: 'Glavna mesta',
-      description: 'Razišči glavna mesta Evrope.',
+    europeanCapitals: {
+      name: 'Glavna mesta evrope',
+      description: 'Ugotovi glavna mesta Evropskih držav.',
       icon: '🏙️',
     },
-    cities: {
-      name: 'Mesta',
-      description: 'Poišči glavna in druga mesta po Evropi.',
+    countries: {
+      name: 'Države sveta',
+      description: 'Poišči države celotnega sveta na zemljevidu.',
       icon: '🏘️',
     },
-    countriesAndRegions: {
-      name: 'Države in regije',
-      description: 'Odkrij države in njihove regije.',
+    todo1: {
+      name: 'TODO',
+      description: 'TODO - mogoce vremenski pojavi',
       icon: '🗺️',
     },
-    rivers: {
-      name: 'Reke',
-      description: 'Poišči evropske reke.',
+    todo2: {
+      name: 'TODO',
+      description: 'TODO - reke slovenije',
       icon: '🌊',
     },
     guessCountry: {
-      name: 'Ugotovi državo',
+      name: 'Ugotovi evropsko državo',
       description: 'Na zemljevidu je označena država. Čim hitreje vpiši njeno ime.',
       icon: '⏱️',
+    },
+    customChallenge: {
+      name: 'Generiraj svoj izziv',
+      description: 'Ustvari izziv po svojih željah.',
+      icon: '🛠️',
+      action: 'Ustvari izziv',
+      eyebrow: 'SI PRIPRAVLJEN NA NEKAJ NOVEGA?',
+      title: 'Generiraj nov izziv',
+      modalDescription: 'po svojih željah',
+      regionTitle: 'Izberi regijo',
+      gameTypeTitle: 'Izberi vrsto igre',
+      regions: {
+        slovenia: 'Slovenija',
+        world: 'Svet',
+        europe: 'Evropa',
+        asia: 'Azija',
+        africa: 'Afrika',
+        northAmerica: 'Severna Amerika',
+        southAmerica: 'Južna Amerika',
+        oceania: 'Oceanija',
+      },
+      gameTypes: {
+        cities: { name: 'Mesta', description: 'Poišči mesta na zemljevidu.' },
+        rivers: { name: 'Reke', description: 'Poišči reke.' },
+        lakes: { name: 'Jezera', description: 'Poišči jezera.' },
+        capitals: { name: 'Glavna mesta', description: 'Poišči glavna mesta.' },
+        countries: { name: 'Države', description: 'Poišči države.' },
+        seas: { name: 'Morja', description: 'Poišči morja.' },
+      },
     },
     startAction: 'Začni igrati',
     loadingAction: 'Nalaganje vprašanj…',
