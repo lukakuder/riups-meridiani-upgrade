@@ -100,6 +100,8 @@ export interface CountryGuessResult {
   }[];
 }
 
+
+
 export enum QuestionType {
   CAPITALS = 'capitals',
   CITIES = 'cities',
@@ -111,6 +113,11 @@ export interface UpdateProfileData {
   email: string;
   username: string;
 }
+
+export type Preset = {
+  id: string; name: string; description: string; icon: string; shownByDefault: boolean;
+  categories: { id: string; kind: 'type' | 'region' }[];
+};
 
 export type GeoJsonPosition = Position;
 export type GeoJsonGeometry = Geometry;

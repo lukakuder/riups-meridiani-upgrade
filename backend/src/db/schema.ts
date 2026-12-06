@@ -177,6 +177,7 @@ export const presets = pgTable("presets", {
   name: text("name").notNull(),
   description: text("description").notNull(),
   shownByDefault: boolean("shown_by_default").notNull().default(false),
+  icon: text("icon").notNull().default("🗺️"),
 });
 
 export type User = typeof users.$inferSelect;
