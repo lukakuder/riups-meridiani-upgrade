@@ -1,5 +1,5 @@
-import { getQuestionsForType } from '@/services/questionsService';
-import type { Question, QuestionType } from "./types";
+import { getChallengeQuestions } from './apiQuestionsService';
+import { CHALLENGE_TYPE_CATEGORIES, type ChallengeGameType, type Question } from "./types";
 import { getMultipleChoiceQuestions, type MultipleChoiceQuestion } from "./multipleChoiceQuestions";
 import { getTextAnswerQuestions, type TextAnswerQuestion } from './textAnswerQuestions';
 
@@ -8,9 +8,9 @@ export type QuizQuestion = ({ kind: 'map' } & Question) | ({ kind: 'choice' } & 
 
 const shuffle = (questions: QuizQuestion[]) => [...questions].sort(() => Math.random() - 0.5);
 
-export const getQuizQuestions = async (type: QuestionType, count = 10): Promise<QuizQuestion[]> => {
+export const getQuizQuestions = async (type: ChallengeGameType, count = 10): Promise<QuizQuestion[]> => {
     const [mapQuestions, choiceQuestions, textQuestions] = await Promise.all([
-        getQuestionsForType(type),
+        getChallengeQuestions(CHALLENGE_TYPE_CATEGORIES[type], ['europe']),
         getMultipleChoiceQuestions(type),
         getTextAnswerQuestions(type),
     ]);

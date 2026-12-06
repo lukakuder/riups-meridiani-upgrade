@@ -13,7 +13,7 @@ import type {
   LeaderboardEntry,
   Question,
   QuestionAnswerFeedback,
-  QuestionType,
+  ChallengeGameType,
 } from "../api/types";
 
 console.log('mock', process.env.NEXT_PUBLIC_USE_MOCK_QUESTIONS);
@@ -38,5 +38,5 @@ export const getLeaderboard = (gameModeId: number): Promise<LeaderboardEntry[]> 
   service.getLeaderboard(gameModeId);
 
 export const getQuestionsForType = (
-  type: QuestionType,
+  type: ChallengeGameType,
 ): Promise<Question[]> => service.getQuestionsForType(type);

@@ -1,0 +1,65 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+  box-shadow: 0 1.25rem 3.5rem rgba(20, 37, 74, 0.22);
+  color: var(--color-text);
+}
+
+.panel button { 
+  font-family: inherit; 
+  cursor: pointer; 
+}
+
+.panel small, 
+.label, 
+.muted { 
+  color: var(--color-muted); 
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--color-card);
+}
+
+.blockTitle { margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 800; }
+.label { margin: 0.4rem 0 0; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.muted { margin: 0; font-size: 0.85rem; }
+.row { display: flex; align-items: center; justify-content: space-between; padding: 0.4rem 0; }
+
+.search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  font: inherit;
+}
+
+.person { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.person:hover { text-decoration: underline; }
+
+.followButton,
+.unfollowButton {
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.unfollowButton { 
+  border: 1px solid var(--color-border); 
+  background: var(--color-surface); 
+  color: var(--color-text); 
+}

@@ -232,11 +232,26 @@ export const gameText = {
     savingLabel: 'Shranjevanje…',
     savedMessage: 'Spremembe so shranjene.',
   },
+    following: {
+    title: 'Slediš',
+    searchPlaceholder: 'Poišči uporabnika',
+    follow: 'Sledi',
+    unfollow: 'Nehaj slediti',
+    followers: (count: number) => `Sledilci: ${count}`,
+    quizzesTitle: (username: string) => `Kvizi uporabnika ${username}`,
+    backLabel: 'Nazaj',
+    resultsTitle: 'Rezultati iskanja',
+    noResults: 'Ni najdenih uporabnikov.',
+    searchTitle: 'Poišči uporabnike',
+    empty: 'Še nikomur ne slediš.',
+  },
   footer: {
     name: 'Meridiani',
     description: 'Šolski projekt',
   },
 } as const;
+
+
 
 export const formatTime = (milliseconds: number) => {
   const totalSeconds = Math.floor(milliseconds / 1000);

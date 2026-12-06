@@ -53,6 +53,7 @@ import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
 import { type LngLat } from '@/api/types';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import FollowingPanel from './FollowingPanel';
 import { checkChallengeAnswer, getChallengeQuestions } from '@/api/apiQuestionsService';
 import { type Question } from '@/api/types';
 setWorkerUrl('maplibre-gl-worker.mjs');
@@ -296,10 +297,10 @@ function Game() {
 
   const answerQuizMapQuestion = async () => {
     if (quizQuestion?.kind !== 'map' || !quizCoordinates) return;
-
-    const result = await checkQuestionAnswer({ questionId: quizQuestion.id, answer: quizCoordinates });
-
+    if (!quizQuestion.geoObjectId) return;
+    const result = await checkChallengeAnswer({ geoObjectId: quizQuestion.geoObjectId, answer: quizCoordinates });
     const correctLocation = new MapLngLat(result.correctAnswer.lng, result.correctAnswer.lat);
+
     if (selectedMarker.current) {
       mapRef.current?.addDottedLine(selectedMarker.current.getLngLat(), correctLocation);
     }
@@ -692,7 +693,7 @@ function Game() {
               setQuizMapFeedback(undefined);
               setQuizResult(undefined);
               setQuizIndex(0);
-              setQuizQuestions(await getQuizQuestions(QuestionType.CAPITALS));
+              setQuizQuestions(await getQuizQuestions('capitals'));
             }}
           />
           <AccountControls
@@ -765,18 +766,7 @@ function Game() {
           )}
         </>
       )}
-      {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && (
-        <Leaderboards
-          entries={leaderboards}
-          currentPlayerName={currentPlayer}
-          content={LEADERBOARD_CONTENT}
-          tabs={LEADERBOARD_TABS}
-          activeTabId={String(leaderboardModeId)}
-          onTabChange={selectLeaderboardMode}
-          isLoading={isLoadingLeaderboards}
-          loadingLabel={<AppLoadingSpinner label={gameText.leaderboard.loadingState} />}
-        />
-      )}
+      {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && <FollowingPanel user={auth.user} />}
       {quizQuestion?.kind === 'choice' && (
         <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
           <MultipleChoicePanel
@@ -839,7 +829,7 @@ function Game() {
         {!game.activeMode && (
           <>
             {GAME_MODES.map((mode) => (
-              <Card key={mode.name} onClick={() => void startPredeterminedQuiz(mode)}>
+              <Card key={mode.id} onClick={() => void startPredeterminedQuiz(mode)}>
                 <span className={styles.cardIcon}>{mode.icon}</span>
                 <span className={styles.cardTitle}>{mode.name}</span>
                 <span className={styles.cardDescription}>{mode.description}</span>

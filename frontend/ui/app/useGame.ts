@@ -1,7 +1,7 @@
 import { useReducer } from "react";
 import type { QuestionFeedback } from "@meridiani/components";
 import type { ReactNode } from "react";
-import { GameMode, QuestionType, type CountryGuessQuestion, type LngLat, type Question } from "@/api/types";
+import { GameMode, type CountryGuessQuestion, type LngLat, type Question } from "@/api/types";
 import type { WorldMapDisplay } from "@meridiani/components";
 import { gameText } from "./gameText";
 
