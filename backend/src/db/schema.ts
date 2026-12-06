@@ -177,8 +177,12 @@ export const presets = pgTable("presets", {
   name: text("name").notNull(),
   description: text("description").notNull(),
   shownByDefault: boolean("shown_by_default").notNull().default(false),
+  kinds: text("kinds").array().$type<QuestionKind[]>().notNull().default(sql`'{map}'::text[]`),
   icon: text("icon").notNull().default("🗺️"),
 });
+
+export const QUESTION_KINDS = ["map", "choice", "text", "name"] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

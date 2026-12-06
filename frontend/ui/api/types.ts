@@ -47,6 +47,10 @@ export interface Question {
   fact: string;
   locationName?: string;
   geoObjectId?: string;
+  // Samo v mešanih igrah: vrsta vprašanja in podatki za vpis imena države
+  kind?: 'map' | 'name';
+  countryId?: number;
+  mapCountries?: string[];
 }
 
 export interface CheckQuestionAnswer {
@@ -113,11 +117,6 @@ export interface UpdateProfileData {
   username: string;
 }
 
-export type Preset = {
-  id: string; name: string; description: string; icon: string; shownByDefault: boolean;
-  categories: { id: string; kind: 'type' | 'region' }[];
-};
-
 export type GeoJsonPosition = Position;
 export type GeoJsonGeometry = Geometry;
 export type GeoJsonFeature = Feature<Geometry, GeoJsonProperties>;
@@ -157,3 +156,15 @@ export type GameMode = {
   display: WorldMapDisplay;
   preset?: GameModePreset;
 };
+
+export type Preset = {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  shownByDefault: boolean;
+  categories: { id: string; kind: 'type' | 'region' }[];
+};
+
+
+

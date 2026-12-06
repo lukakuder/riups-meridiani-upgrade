@@ -5,6 +5,12 @@ export const gameText = {
     title: 'Meridiani | Razišči Evropo',
     description: 'Razišči Evropo z interaktivnimi kvizi na zemljevidu.',
   },
+  presets: {
+    searchLabel: 'Poišči izziv',
+    searchPlaceholder: 'Išči izzive…',
+    noResults: 'Ni najdenih izzivov.',
+    loadError: (error: string) => `Izzivov ni bilo mogoče naložiti. ${error}`,
+  },
   modes: {
     europeanCapitals: {
       name: 'Glavna mesta evrope',

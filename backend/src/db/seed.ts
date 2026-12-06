@@ -11,21 +11,24 @@ import {
   presets as presetsTable,
   presetCategories as presetCategoriesTable,
 } from "./schema.js";
-<<<<<<< HEAD
-import { categories } from "./data/categories.js";
-import { seedGeoObjects } from "./data/geoObjects.js";
-import { seedGuessCountries } from "./data/seedGuessCountries.js";
-import { seedQuestions } from "./data/questions.js";
-import { seedMultipleChoiceQuestions } from "./data/multipleChoiceQuestions.js";
-import { seedTextAnswerQuestions } from "./data/textAnswerQuestions.js";
-import { seedPresets, seedPresetCategories } from "./data/presets.js";
-=======
+
+import { seedPresets, seedPresetCategories } from "./seeding/presets.js";
+
 import { categories } from "./seeding/categories.js";
 import { seedGeoObjects } from "./seeding/geoObjects.js";
 import { seedGuessCountries } from "./seeding/seedGuessCountries.js";
 import { seedMultipleChoiceQuestions } from "./seeding/multipleChoiceQuestions.js";
 import { seedTextAnswerQuestions } from "./seeding/textAnswerQuestions.js";
->>>>>>> origin/develop
+
+
+const SHAPE_CATEGORIES = ["river"];
+
+for (const object of seedGeoObjects) {
+  const needsShape = object.categories.some((category) => SHAPE_CATEGORIES.includes(category));
+  if (needsShape && object.geometry.type === "Point") {
+    throw new Error(`Objekt ${object.id} ima samo točko, njegova kategorija pa zahteva črto ali območje`);
+  }
+}
 
 // Ob ponovnem zagonu obstoječa vprašanja posodobi in odstrani tista, ki jih ni več v seznamu
 try {
@@ -146,7 +149,9 @@ try {
         set: {
           name: sql`excluded.name`,
           description: sql`excluded.description`,
+          icon: sql`excluded.icon`,
           shownByDefault: sql`excluded.shown_by_default`,
+          kinds: sql`excluded.kinds`,
         },
       });
     await tx

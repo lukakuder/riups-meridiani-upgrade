@@ -1,4 +1,4 @@
-import type { Geometry, Position, Point } from "geojson";
+import type { Geometry, Position, Point, LineString, Polygon } from "geojson";
 
 export interface LngLat {
   lng: number;
@@ -93,3 +93,20 @@ export const nearestOnGeometry = (from: LngLat, geometry: Geometry): NearestPoin
       return closest(geometry.geometries.map((part) => nearestOnGeometry(from, part)));
   }
 };
+
+export const circle = (lng: number, lat: number, radiusKm: number, steps = 24): Polygon => {
+  const dLat = radiusKm / 111;
+  const dLng = radiusKm / (111 * Math.cos((lat * Math.PI) / 180));
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const angle = (2 * Math.PI * (i % steps)) / steps;
+    ring.push([lng + dLng * Math.cos(angle), lat + dLat * Math.sin(angle)]);
+  }
+  return { type: "Polygon", coordinates: [ring] };
+};
+
+// Približen potek črte skozi nekaj točk [lng, lat]
+export const line = (...coordinates: [number, number][]): LineString => ({
+  type: "LineString",
+  coordinates,
+});
