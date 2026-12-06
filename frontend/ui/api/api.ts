@@ -46,5 +46,9 @@ export const requestJson = async (path: string, init?: RequestInit): Promise<unk
     );
   }
 
+  if (response.status === 204) {
+    return undefined;
+  }
+
   return response.json();
 };

@@ -260,6 +260,13 @@ const loadChallenge = async (challengeId: string, ownerId: string) => {
     .where(eq(challengeQuestions.challengeId, challengeId))
     .orderBy(challengeQuestions.position);
   const questionIds = questions.map(({ id }) => id);
+  const geoObjectIds = [
+    ...new Set(
+      questions.flatMap(({ mapContextGeoObjectId, targetGeoObjectId }) =>
+        [mapContextGeoObjectId, targetGeoObjectId].filter((id): id is string => id !== null),
+      ),
+    ),
+  ];
   const [options, acceptedAnswers] = questionIds.length
     ? await Promise.all([
         db.select().from(challengeQuestionOptions).where(inArray(challengeQuestionOptions.questionId, questionIds)).orderBy(challengeQuestionOptions.position),
@@ -270,6 +277,13 @@ const loadChallenge = async (challengeId: string, ownerId: string) => {
           .orderBy(challengeQuestionAcceptedAnswers.position),
       ])
     : [[], []];
+  const geoObjectNames = geoObjectIds.length
+    ? await db
+        .select({ id: geoObjects.id, name: geoObjects.name })
+        .from(geoObjects)
+        .where(inArray(geoObjects.id, geoObjectIds))
+    : [];
+  const nameByGeoObjectId = new Map(geoObjectNames.map(({ id, name }) => [id, name]));
 
   return {
     ...challenge,
@@ -281,7 +295,13 @@ const loadChallenge = async (challengeId: string, ownerId: string) => {
       hint: question.hint,
       fact: question.fact,
       mapContextGeoObjectId: question.mapContextGeoObjectId,
+      mapContextName: question.mapContextGeoObjectId
+        ? nameByGeoObjectId.get(question.mapContextGeoObjectId) ?? null
+        : null,
       targetGeoObjectId: question.targetGeoObjectId,
+      targetGeoObjectName: question.targetGeoObjectId
+        ? nameByGeoObjectId.get(question.targetGeoObjectId) ?? null
+        : null,
       target:
         question.type === "map_click" && question.targetLng !== null && question.targetLat !== null
           ? { lng: question.targetLng, lat: question.targetLat }
