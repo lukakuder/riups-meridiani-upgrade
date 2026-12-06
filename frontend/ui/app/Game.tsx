@@ -53,6 +53,8 @@ import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
 import { QuestionType, type LngLat } from '@/api/types';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import { checkChallengeAnswer, getChallengeQuestions } from '@/api/apiQuestionsService';
+import { type Question } from '@/api/types';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
 const LEADERBOARD_CONTENT: LeaderboardContent = {
@@ -91,6 +93,15 @@ const CHALLENGE_GAME_TYPES: Record<ChallengeRegion | 'continents', readonly Chal
   slovenia: ['cities'],
   world: ['capitals', 'countries'],
   continents: ['capitals', 'countries'],
+};
+
+const CHALLENGE_TYPE_CATEGORIES: Record<ChallengeGameType, string> = {
+  cities: 'city',
+  rivers: 'river',
+  lakes: 'lake',
+  capitals: 'capital',
+  countries: 'country',
+  seas: 'sea',
 };
 
 function Game() {
@@ -277,7 +288,9 @@ function Game() {
   const answerQuizMapQuestion = async () => {
     if (quizQuestion?.kind !== 'map' || !quizCoordinates) return;
 
-    const result = await checkQuestionAnswer({ questionId: quizQuestion.id, answer: quizCoordinates });
+    const result = currentQuestion.geoObjectId
+      ? await checkChallengeAnswer({ geoObjectId: currentQuestion.geoObjectId, answer: game.selectedCoordinates })
+      : await checkQuestionAnswer({ questionId: currentQuestion.id, answer: game.selectedCoordinates });
 
     const correctLocation = new MapLngLat(result.correctAnswer.lng, result.correctAnswer.lat);
     if (selectedMarker.current) {
@@ -569,8 +582,22 @@ function Game() {
     setChallengeContinents(next);
   };
 
-  const startCustomChallenge = () => {
-    // TODO: izziv generiramo iz challengeRegion / challengeContinents / challengeGameType
+  const startCustomChallenge = async () => {
+    if (!challengeRegionKind || !challengeGameType) return;
+    const gameType = challengeGameType;
+    const regions = challengeRegion
+      ? challengeRegion === 'slovenia' ? ['slovenia'] : []
+      : challengeContinents.map((c) => c.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+
+    await selectMode(
+      {
+        ...GAME_MODES[0],
+        name: gameText.modes.customChallenge.gameTypes[gameType].name,
+        display: gameType === 'countries' ? { city: true } : { country: true },
+      } as GameMode,
+      () => getChallengeQuestions(CHALLENGE_TYPE_CATEGORIES[gameType], regions),
+    );
+    closeCustomChallenge();
   };
 
   return (
@@ -826,7 +853,7 @@ function Game() {
         )}
       </CardsModal>
       {isCustomChallengeOpen && (
-        <Modal>
+        <Modal isOpen>
           <FloatingPanel position="center" priority="high" className={styles.customChallengePanel}>
             <div className={styles.customChallengeBack}>
               <GameButton type="back" label={gameText.controls.back} onClick={closeCustomChallenge} />
