@@ -140,7 +140,7 @@ function Game() {
   const isQuizMapQuestion = quizQuestion?.kind === 'map';
 
   const nextQuizQuestion = () => {
-    clearMap();
+    clearMap(true);
     setQuizCoordinates(null);
     setQuizMapFeedback(undefined);
     setQuizResult(undefined);
@@ -188,9 +188,9 @@ function Game() {
     gameStateRef.current = game.phase;
   }, [game.phase]);
 
-  const clearMap = () => {
+  const clearMap = (keepView = false) => {
     selectedMarker.current = null;
-    mapRef.current?.clear();
+    mapRef.current?.clear({ keepView });
   };
 
   const resetGame = (phase: GamePhase) => {
@@ -236,13 +236,15 @@ function Game() {
     }
   };
 
-  const selectMode = async (mode: GameMode) => {
+  const selectMode = async (mode: GameMode, loadQuestions?: () => Promise<Question[]>) => {
     resetGame('selecting');
     const requestId = ++modeRequestId.current;
     dispatch({ type: 'loading', modeId: mode.id });
     try {
       const countryGuessGame = mode.kind === 'countryGuess' ? await createCountryGuessGame() : null;
-      const questions = mode.kind === 'countryGuess' ? (countryGuessGame?.questions ?? []) : await getQuestionsForType(mode.type);
+      const questions = mode.kind === 'countryGuess'
+        ? (countryGuessGame?.questions ?? [])
+        : await (loadQuestions ?? (() => getQuestionsForType(mode.type)))();
       if (requestId !== modeRequestId.current) return;
       if (questions.length === 0) {
         dispatch({ type: 'error', message: gameText.errors.noQuestions });
@@ -288,9 +290,7 @@ function Game() {
   const answerQuizMapQuestion = async () => {
     if (quizQuestion?.kind !== 'map' || !quizCoordinates) return;
 
-    const result = currentQuestion.geoObjectId
-      ? await checkChallengeAnswer({ geoObjectId: currentQuestion.geoObjectId, answer: game.selectedCoordinates })
-      : await checkQuestionAnswer({ questionId: currentQuestion.id, answer: game.selectedCoordinates });
+    const result = await checkQuestionAnswer({ questionId: quizQuestion.id, answer: quizCoordinates });
 
     const correctLocation = new MapLngLat(result.correctAnswer.lng, result.correctAnswer.lat);
     if (selectedMarker.current) {
@@ -319,10 +319,9 @@ function Game() {
     const requestId = ++answerRequestId.current;
     dispatch({ type: 'error', message: null });
     try {
-      const result = await checkQuestionAnswer({
-        questionId: currentQuestion.id,
-        answer: game.selectedCoordinates,
-      });
+      const result = currentQuestion.geoObjectId
+        ? await checkChallengeAnswer({ geoObjectId: currentQuestion.geoObjectId, answer: game.selectedCoordinates })
+        : await checkQuestionAnswer({ questionId: currentQuestion.id, answer: game.selectedCoordinates });
     if (requestId !== answerRequestId.current) return;
 
   const guessedLocation = selectedMarker.current?.getLngLat();
@@ -412,7 +411,7 @@ function Game() {
       dispatch({ type: 'phase', phase: 'completed' });
       return;
     }
-    clearMap();
+    clearMap(true);
     dispatch({ type: 'nextQuestion' });
   };
 
@@ -921,7 +920,7 @@ function Game() {
                 type="start"
                 label={gameText.modes.startAction}
                 disabled={!challengeRegionKind || !challengeGameType}
-                onClick={startCustomChallenge}
+                onClick={() => void startCustomChallenge()}
               />
             </div>
           </FloatingPanel>

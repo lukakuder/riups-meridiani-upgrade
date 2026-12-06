@@ -16,6 +16,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Position } from 'geojson';
 import { COUNTRY_FILL_COLOR, getCountryColor, COUNTRY_OUTLINE_COLOR, ANSWER_SHAPE_COLOR } from './CountryColors';
 
+const BETWEEN_QUESTIONS_ZOOM = 3;
 const INITIAL_VIEW = {
   center: [4, 52.5] as [number, number],
   zoom: 3.6,
@@ -109,7 +110,7 @@ export interface WorldMapRefHandle {
   remove: (r: Marker | Popup) => void;
   addMarker: (lngLat: LngLat) => Marker | null;
   addPopup: (lngLat: LngLat, content: string) => Popup | null;
-  clear: () => void;
+  clear: (options?: { keepView?: boolean }) => void;
   highlightCountries: (countries: string[] | null) => void;
   showAnswerLocation: (lngLat: LngLat) => void;
   // Nariše črto ali območje pravilnega odgovora. Kliči pred ostalimi add* metodami, da prevzamejo njegovo barvo.
@@ -420,7 +421,7 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
         }
         element.remove();
       },
-      clear: () => {
+      clear: ({ keepView = false } = {}) => {
         markers.current.forEach((marker) => marker.remove());
         popups.current.forEach((popup) => popup.remove());
         markers.current = [];
@@ -444,11 +445,11 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
           map.setFilter('highlight-line', NOTHING_FILTER);
         }
 
-        map?.easeTo({
-          center: INITIAL_VIEW.center,
-          zoom: INITIAL_VIEW.zoom,
-          duration: 650,
-        });
+        map?.easeTo(
+          keepView
+            ? { zoom: BETWEEN_QUESTIONS_ZOOM, duration: 650 }
+            : { center: INITIAL_VIEW.center, zoom: INITIAL_VIEW.zoom, duration: 650 },
+        );
       },
       showAnswerLocation: (lngLat: LngLat) => {
         const map = mapInstance.current;
