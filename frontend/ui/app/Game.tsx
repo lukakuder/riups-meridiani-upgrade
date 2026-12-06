@@ -41,8 +41,8 @@ import {
 } from '@/services/countryGuessService';
 import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/services/questionsService';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
-import { GAME_MODES, type GameMode, type GamePhase, type QuestionResult, useGame } from './useGame';
-import { useAuth } from './useAuth'; 
+import { GAME_MODES, type GamePhase, type QuestionResult, useGame } from './useGame';
+import { useAuth } from './useAuth';
 import AccountControls from './AccountControls';
 import AppLoadingSpinner from './AppLoadingSpinner';
 import AuthDialog from './AuthDialog';
@@ -51,11 +51,12 @@ import styles from './page.module.css';
 import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
-import { type LngLat } from '@/api/types';
+import type { GameMode, LngLat, Question } from '@/api/types';
+import type { ChallengeSummary } from '@/api/challengesService';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import ChallengePlayer from './ChallengePlayer';
 import FollowingPanel from './FollowingPanel';
 import { checkChallengeAnswer, getChallengeQuestions } from '@/api/apiQuestionsService';
-import { type Question } from '@/api/types';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
 import {
@@ -108,6 +109,7 @@ function Game() {
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [playingChallenge, setPlayingChallenge] = useState<ChallengeSummary | null>(null);
 
   const [isCustomChallengeOpen, setIsCustomChallengeOpen] = useState(false);
   const [challengeRegion, setChallengeRegion] = useState<ChallengeRegion | null>(null);
@@ -234,9 +236,15 @@ function Game() {
     dispatch({ type: 'loading', modeId: mode.id });
     try {
       const countryGuessGame = mode.kind === 'countryGuess' ? await createCountryGuessGame() : null;
+      const questionLoader = loadQuestions ?? (() => {
+        if (!mode.preset) {
+          throw new Error('Igralni način nima določene kategorije vprašanj.');
+        }
+        return getQuestionsForType(mode.preset.category);
+      });
       const questions = mode.kind === 'countryGuess'
         ? (countryGuessGame?.questions ?? [])
-        : await (loadQuestions ?? (() => getQuestionsForType(mode.type)))();
+        : await questionLoader();
       if (requestId !== modeRequestId.current) return;
       if (questions.length === 0) {
         dispatch({ type: 'error', message: gameText.errors.noQuestions });
@@ -265,7 +273,7 @@ function Game() {
         ? () =>
             getChallengeQuestions(
               CHALLENGE_TYPE_CATEGORIES[mode.preset!.category],
-              mode.preset!.regions,
+              mode.preset!.regions ?? [],
             )
         : undefined;
 
@@ -701,6 +709,7 @@ function Game() {
             onLogin={() => setIsAuthOpen(true)}
             onLogout={auth.logout}
             onUpdateProfile={auth.updateProfile}
+            onPlayChallenge={setPlayingChallenge}
           />
         </FloatingPanel>
       )}
@@ -924,9 +933,16 @@ function Game() {
           </FloatingPanel>
         </Modal>
       )}
-      
+
       {isAuthOpen && (
         <AuthDialog onClose={() => setIsAuthOpen(false)} onLogin={auth.login} onRegister={auth.register} />
+      )}
+      {playingChallenge && (
+        <ChallengePlayer
+          challengeId={playingChallenge.id}
+          title={playingChallenge.title}
+          onExit={() => setPlayingChallenge(null)}
+        />
       )}
       <footer className={styles.projectFooter}>
         <strong>{gameText.footer.name}</strong>

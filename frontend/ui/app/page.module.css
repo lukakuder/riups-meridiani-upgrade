@@ -243,9 +243,17 @@ button.account:hover {
 .profilePageModal.profilePageModal {
   height: calc(100dvh - 6rem);
   box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-width: none;
   padding-top: 2.5rem;
   padding-bottom: 1.125rem;
 }
+
+.profilePageModal.profilePageModal::-webkit-scrollbar,
+.profilePageOverlay.profilePageOverlay::-webkit-scrollbar {
+  display: none;
+}
+
 .profileEditModal.profileEditModal {
   height: auto;
   box-sizing: border-box;
@@ -256,6 +264,7 @@ button.account:hover {
 .profilePageOverlay.profilePageOverlay {
   padding-top: 3rem;
   padding-bottom: 3rem;
+  scrollbar-width: none;
 }
 
 .logout {

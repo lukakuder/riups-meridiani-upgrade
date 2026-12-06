@@ -1,4 +1,4 @@
-import { and, isNull, notInArray, sql } from "drizzle-orm";
+import { and, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { db, pool } from "./index.js";
 import {
   categories as categoriesTable,
@@ -34,7 +34,21 @@ try {
         set: { name: sql`excluded.name`, geometry: sql`excluded.geometry` },
       });
 
-    // Šele zdaj, ko nanje ne kaže nobeno vprašanje več, odstrani odvečne objekte in kategorije
+    // Obstoječa vprašanja lahko še kažejo na objekte, ki jih nova zbirka odstrani.
+    await tx
+      .update(questionsTable)
+      .set({ geoObjectId: null })
+      .where(
+        and(
+          isNotNull(questionsTable.geoObjectId),
+          notInArray(
+            questionsTable.geoObjectId,
+            seedGeoObjects.map(({ id }) => id),
+          ),
+        ),
+      );
+
+    // Odstrani odvečne objekte in kategorije šele po čiščenju njihovih vprašalnih povezav
     await tx.delete(geoObjectsTable).where(
       notInArray(
         geoObjectsTable.id,

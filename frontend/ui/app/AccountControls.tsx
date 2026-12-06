@@ -1,15 +1,19 @@
+import type { ChallengeSummary } from '@/api/challengesService';
 import type { AuthUser, UpdateProfileData } from '@/api/types';
 import { CardsModal, FloatingPanel } from '@meridiani/components';
 import { useEffect, useRef, useState } from 'react';
 import { gameText } from './gameText';
 import styles from './page.module.css';
 import EditProfileForm from './EditProfileForm';
+import ChallengeForm from './ChallengeForm';
+import ChallengesList from './ChallengesList';
 
 type AccountControlsProps = {
   user: AuthUser | null;
   onLogin: () => void;
   onLogout: () => void;
   onUpdateProfile: (data: UpdateProfileData) => Promise<void>;
+  onPlayChallenge: (challenge: ChallengeSummary) => void;
 };
 
 const UserIcon = () => (
@@ -19,9 +23,11 @@ const UserIcon = () => (
   </svg>
 );
 
-function AccountControls({ user, onLogin, onLogout, onUpdateProfile }: AccountControlsProps) {
+function AccountControls({ user, onLogin, onLogout, onUpdateProfile, onPlayChallenge }: AccountControlsProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [profilePage, setProfilePage] = useState<'edit' | 'challenges' | 'create' | null>(null);
+  const [profilePage, setProfilePage] = useState<'edit' | 'challenges' | 'create' | 'editChallenge' | null>(null);
+  const [challengeId, setChallengeId] = useState<string | undefined>();
+  const [challengeListVersion, setChallengeListVersion] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,12 +63,31 @@ function AccountControls({ user, onLogin, onLogout, onUpdateProfile }: AccountCo
 
   const openProfilePage = (page: 'edit' | 'challenges' | 'create') => {
     setIsProfileOpen(false);
+    setChallengeId(undefined);
     setProfilePage(page);
+  };
+
+  const openChallengeEditor = (challenge: ChallengeSummary) => {
+    setIsProfileOpen(false);
+    setChallengeId(challenge.id);
+    setProfilePage('editChallenge');
   };
 
   const closeProfilePage = () => {
     setProfilePage(null);
+    setChallengeId(undefined);
     setIsProfileOpen(true);
+  };
+
+  const handleChallengeSaved = () => {
+    setChallengeListVersion((version) => version + 1);
+    setChallengeId(undefined);
+    setProfilePage('challenges');
+  };
+
+  const handlePlayChallenge = (challenge: ChallengeSummary) => {
+    setProfilePage(null);
+    onPlayChallenge(challenge);
   };
 
   const profilePageTitle =
@@ -70,9 +95,11 @@ function AccountControls({ user, onLogin, onLogout, onUpdateProfile }: AccountCo
       ? gameText.profile.editProfilePage
       : profilePage === 'challenges'
         ? gameText.profile.myChallengesPage
-        : profilePage === 'create'
-          ? gameText.profile.createChallengePage
-          : '';
+        : profilePage === 'editChallenge'
+          ? gameText.challengeCreator.editTitle
+          : profilePage === 'create'
+            ? gameText.profile.createChallengePage
+            : '';
 
   return (
     <>
@@ -144,12 +171,32 @@ function AccountControls({ user, onLogin, onLogout, onUpdateProfile }: AccountCo
       className={profilePage === 'edit' ? undefined : styles.profilePageModal}
       overlayClassName={styles.profilePageOverlay}
       title={profilePageTitle}
+      description={
+        profilePage === 'create' || profilePage === 'editChallenge'
+          ? gameText.challengeCreator.intro
+          : undefined
+      }
       backButton={{
         onClick: closeProfilePage,
         label: gameText.profile.backLabel,
       }}
     >
       {profilePage === 'edit' && <EditProfileForm user={user} onSave={onUpdateProfile} />}
+      {profilePage === 'challenges' && (
+        <ChallengesList
+          key={challengeListVersion}
+          onCreate={() => openProfilePage('create')}
+          onEdit={openChallengeEditor}
+          onPlay={handlePlayChallenge}
+        />
+      )}
+      {(profilePage === 'create' || profilePage === 'editChallenge') && (
+        <ChallengeForm
+          key={challengeId ?? 'new'}
+          challengeId={challengeId}
+          onSaved={handleChallengeSaved}
+        />
+      )}
     </CardsModal>
     </>
   );

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Polygon, Position } from "geojson";
 import { seedGeoObjects } from "./db/seeding/geoObjects.js";
-import { nearestOnGeometry } from "./geometry.js";
+import { nearestOnGeometry, pointInArea } from "./geometry.js";
 import { scoreAnswer } from "./scoring.js";
 
 const square = (west: number, south: number, size: number): Position[] => [
@@ -42,6 +42,20 @@ test("območje: zunaj šteje razdalja do roba", () => {
 test("območje: luknja ni del območja", () => {
   const polygon: Polygon = { type: "Polygon", coordinates: [square(0, 0, 10), square(4, 4, 2)] };
   assertNear(nearestOnGeometry({ lng: 5, lat: 5 }, polygon).distanceKm, 111);
+});
+
+test("območje: prepozna točke znotraj, zunaj in v luknji", () => {
+  const polygon: Polygon = { type: "Polygon", coordinates: [square(0, 0, 10), square(4, 4, 2)] };
+  assert.equal(pointInArea({ lng: 1, lat: 1 }, polygon), true);
+  assert.equal(pointInArea({ lng: 5, lat: 5 }, polygon), false);
+  assert.equal(pointInArea({ lng: 11, lat: 11 }, polygon), false);
+  assert.equal(
+    pointInArea(
+      { lng: 21, lat: 1 },
+      { type: "MultiPolygon", coordinates: [[square(0, 0, 2)], [square(20, 0, 2)]] },
+    ),
+    true,
+  );
 });
 
 test("več območij: šteje najbližje", () => {

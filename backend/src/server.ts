@@ -2,12 +2,12 @@ import "dotenv/config";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { authRouter } from "./routes/auth.js";
+import { challengesRouter } from "./routes/challenges.js";
 import { countryGuessRouter } from "./routes/countryGuess.js";
 import { leaderboardRouter } from "./routes/leaderboard.js";
 import { questionsRouter } from "./routes/questions.js";
 import { geojsonRouter } from "./routes/geojson.js";
 import { usersRouter } from "./routes/users.js";
-import { challengesRouter } from "./routes/challenges.js";
 
 const port = Number(process.env.PORT ?? 8080);
 
@@ -17,7 +17,7 @@ app.use(cors({ origin: process.env.CORS_ORIGIN ?? "http://localhost:3000" }));
 app.use(express.json());
 
 app.use("/api/auth", authRouter);
-app.use("/api/users", usersRouter); 
+app.use("/api/users", usersRouter);
 app.use("/api/questions", questionsRouter);
 app.use("/api/leaderboard", leaderboardRouter);
 app.use("/api/country-guess", countryGuessRouter);
