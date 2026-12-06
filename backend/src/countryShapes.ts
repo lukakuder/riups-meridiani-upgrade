@@ -10,7 +10,7 @@ interface GeoData {
 }
 
 const geoData: GeoData = JSON.parse(
-  readFileSync(new URL("db/data/geojson/world-countries.geo.json", import.meta.url), "utf8"),
+  readFileSync(new URL("db/seeding/data/world-countries.geo.json", import.meta.url), "utf8"),
 );
 
 const shapes = new Map<string, Position[][][]>();

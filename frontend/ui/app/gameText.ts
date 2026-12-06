@@ -6,28 +6,28 @@ export const gameText = {
     description: 'Razišči Evropo z interaktivnimi kvizi na zemljevidu.',
   },
   modes: {
-    capitalCities: {
-      name: 'Glavna mesta',
-      description: 'Razišči glavna mesta Evrope.',
+    europeanCapitals: {
+      name: 'Glavna mesta evrope',
+      description: 'Ugotovi glavna mesta Evropskih držav.',
       icon: '🏙️',
     },
-    cities: {
-      name: 'Mesta',
-      description: 'Poišči glavna in druga mesta po Evropi.',
+    countries: {
+      name: 'Države sveta',
+      description: 'Poišči države celotnega sveta na zemljevidu.',
       icon: '🏘️',
     },
-    countriesAndRegions: {
-      name: 'Države in regije',
-      description: 'Odkrij države in njihove regije.',
+    todo1: {
+      name: 'TODO',
+      description: 'TODO - mogoce vremenski pojavi',
       icon: '🗺️',
     },
-    rivers: {
-      name: 'Reke',
-      description: 'Poišči evropske reke.',
+    todo2: {
+      name: 'TODO',
+      description: 'TODO - reke slovenije',
       icon: '🌊',
     },
     guessCountry: {
-      name: 'Ugotovi državo',
+      name: 'Ugotovi evropsko državo',
       description: 'Na zemljevidu je označena država. Čim hitreje vpiši njeno ime.',
       icon: '⏱️',
     },
