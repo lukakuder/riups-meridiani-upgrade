@@ -1,16 +1,36 @@
 import { useEffect, useState } from 'react';
 import { CardsModal, FloatingPanel } from '@meridiani/components';
 import type { AuthUser } from '@/api/types';
-import { followUser, getFollowing, searchUsers, unfollowUser, type FollowedUser, type FoundUser } from '@/api/apiUserService';
+import {
+  followUser,
+  getFollowedUserChallenges,
+  getFollowing,
+  searchUsers,
+  unfollowUser,
+  type FollowedUser,
+  type FoundUser,
+} from '@/api/apiUserService';
+import type { ChallengeSummary } from '@/api/challengesService';
 import { gameText } from './gameText';
 import styles from './FollowingPanel.module.css';
 import pageStyles from './page.module.css';
 
-function FollowingPanel({ user }: { user: AuthUser | null }) {
+function FollowingPanel({
+  user,
+  onPlayChallenge,
+}: {
+  user: AuthUser | null;
+  onPlayChallenge: (challenge: ChallengeSummary) => void;
+}) {
   const [following, setFollowing] = useState<FollowedUser[]>([]);
   const [results, setResults] = useState<FoundUser[]>([]);
   const [query, setQuery] = useState('');
   const [openedUser, setOpenedUser] = useState<FollowedUser | null>(null);
+  const [challengeResult, setChallengeResult] = useState<{
+    userId: string;
+    items?: ChallengeSummary[];
+    error?: string;
+  } | null>(null);
 
   // komu že sledi
   useEffect(() => {
@@ -25,6 +45,38 @@ function FollowingPanel({ user }: { user: AuthUser | null }) {
     const timeout = setTimeout(() => void searchUsers(searchText).then(setResults), 300);
     return () => clearTimeout(timeout);
   }, [isSearching, searchText]);
+
+  useEffect(() => {
+    if (!openedUser) return;
+    let active = true;
+    getFollowedUserChallenges(openedUser.id)
+      .then((items) => {
+        if (active) setChallengeResult({ userId: openedUser.id, items });
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setChallengeResult({
+            userId: openedUser.id,
+            error: gameText.following.challengesLoadError(
+              loadError instanceof Error ? loadError.message : gameText.errors.unknown,
+            ),
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [openedUser]);
+
+  const isLoadingChallenges = Boolean(
+    openedUser && challengeResult?.userId !== openedUser.id,
+  );
+  const challenges =
+    openedUser && challengeResult?.userId === openedUser.id ? challengeResult.items ?? [] : [];
+  const challengesError =
+    openedUser && challengeResult?.userId === openedUser.id
+      ? challengeResult.error ?? null
+      : null;
 
   if (!user) return null;
 
@@ -94,7 +146,35 @@ function FollowingPanel({ user }: { user: AuthUser | null }) {
         overlayClassName={pageStyles.profilePageOverlay}
         title={openedUser ? gameText.following.quizzesTitle(openedUser.username) : ''}
         backButton={{ onClick: () => setOpenedUser(null), label: gameText.following.backLabel }}
-      />
+      >
+        {isLoadingChallenges ? (
+          <p className={styles.muted} role="status">{gameText.following.challengesLoading}</p>
+        ) : challengesError ? (
+          <p className={styles.challengeError} role="alert">{challengesError}</p>
+        ) : challenges.length === 0 ? (
+          <p className={styles.muted}>{gameText.following.challengesEmpty}</p>
+        ) : (
+          challenges.map((challenge) => (
+            <article key={challenge.id} className={styles.challenge}>
+              <div>
+                <h2>{challenge.title}</h2>
+                {challenge.description && <p>{challenge.description}</p>}
+                <small>{gameText.challengeList.questionCount(challenge.questionCount)}</small>
+              </div>
+              <button
+                type="button"
+                className={styles.playChallenge}
+                onClick={() => {
+                  setOpenedUser(null);
+                  onPlayChallenge(challenge);
+                }}
+              >
+                {gameText.following.playChallenge}
+              </button>
+            </article>
+          ))
+        )}
+      </CardsModal>
     </>
   );
 }

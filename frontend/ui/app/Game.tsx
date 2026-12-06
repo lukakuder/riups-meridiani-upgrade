@@ -775,7 +775,9 @@ function Game() {
           )}
         </>
       )}
-      {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && <FollowingPanel user={auth.user} />}
+      {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && (
+        <FollowingPanel user={auth.user} onPlayChallenge={setPlayingChallenge} />
+      )}
       {quizQuestion?.kind === 'choice' && (
         <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
           <MultipleChoicePanel

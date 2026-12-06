@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { deleteChallenge, getMyChallenges, type ChallengeSummary } from '@/api/challengesService';
+import {
+  deleteChallenge,
+  getMyChallenges,
+  updateChallengeVisibility,
+  type ChallengeSummary,
+} from '@/api/challengesService';
 import { gameText } from './gameText';
 import styles from './ChallengesList.module.css';
 
@@ -16,6 +21,7 @@ function ChallengesList({ onCreate, onEdit, onPlay }: ChallengesListProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [updatingVisibilityId, setUpdatingVisibilityId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +61,27 @@ function ChallengesList({ onCreate, onEdit, onPlay }: ChallengesListProps) {
       );
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const toggleVisibility = async (challenge: ChallengeSummary) => {
+    setUpdatingVisibilityId(challenge.id);
+    setError(null);
+    try {
+      await updateChallengeVisibility(challenge.id, !challenge.isPublic);
+      setChallenges((items) =>
+        items.map((item) =>
+          item.id === challenge.id ? { ...item, isPublic: !challenge.isPublic } : item,
+        ),
+      );
+    } catch (visibilityError) {
+      setError(
+        gameText.challengeList.visibilityError(
+          visibilityError instanceof Error ? visibilityError.message : gameText.errors.unknown,
+        ),
+      );
+    } finally {
+      setUpdatingVisibilityId(null);
     }
   };
 
@@ -100,6 +127,24 @@ function ChallengesList({ onCreate, onEdit, onPlay }: ChallengesListProps) {
                 </p>
               </div>
               <div className={styles.actions}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={challenge.isPublic}
+                  aria-label={gameText.challengeList.visibilityLabel(challenge.title)}
+                  className={`${styles.visibility} ${challenge.isPublic ? styles.visibilityPublic : ''}`}
+                  disabled={updatingVisibilityId === challenge.id}
+                  onClick={() => void toggleVisibility(challenge)}
+                >
+                  <span className={styles.switchTrack} aria-hidden="true">
+                    <span className={styles.switchThumb} />
+                  </span>
+                  {updatingVisibilityId === challenge.id
+                    ? gameText.challengeList.visibilitySaving
+                    : challenge.isPublic
+                      ? gameText.challengeList.public
+                      : gameText.challengeList.private}
+                </button>
                 <button
                   type="button"
                   className={styles.play}
