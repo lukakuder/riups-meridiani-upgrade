@@ -44,6 +44,7 @@ export interface Question {
   hint: string;
   fact: string;
   locationName?: string;
+  geoObjectId?: string;
 }
 
 export interface CheckQuestionAnswer {
