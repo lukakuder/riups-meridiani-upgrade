@@ -1,8 +1,8 @@
-import { and, eq, ilike, ne } from "drizzle-orm";
+import { and, count, eq, ilike, ne } from "drizzle-orm";
 import { Router } from "express";
 import { requireAuth } from "../auth.js";
 import { db } from "../db/index.js";
-import { follows, users } from "../db/schema.js";
+import { challengeQuestions, challenges, follows, users } from "../db/schema.js";
 
 const SEARCH_LIMIT = 10;
 const MIN_SEARCH_LENGTH = 2;
@@ -56,6 +56,40 @@ usersRouter.get("/search", async (req, res) => {
   // vsakemu dodamo če mu že sledimo
   const followedIds = await getFollowedIds(res.locals.userId);
   res.json(people.map((user) => ({ ...user, isFollowing: followedIds.has(user.id) })));
+});
+
+usersRouter.get("/:id/challenges", async (req, res) => {
+  const followedId = req.params.id;
+  if (!isValidUserId(followedId)) {
+    res.status(400).json({ error: "Neveljaven uporabnik" });
+    return;
+  }
+  const [following] = await db
+    .select({ id: follows.followedId })
+    .from(follows)
+    .where(and(eq(follows.followerId, res.locals.userId), eq(follows.followedId, followedId)))
+    .limit(1);
+  if (!following) {
+    res.status(403).json({ error: "Za ogled izzivov moraš slediti temu uporabniku" });
+    return;
+  }
+
+  const rows = await db
+    .select({
+      id: challenges.id,
+      title: challenges.title,
+      description: challenges.description,
+      isPublic: challenges.isPublic,
+      createdAt: challenges.createdAt,
+      updatedAt: challenges.updatedAt,
+      questionCount: count(challengeQuestions.id),
+    })
+    .from(challenges)
+    .leftJoin(challengeQuestions, eq(challengeQuestions.challengeId, challenges.id))
+    .where(and(eq(challenges.ownerId, followedId), eq(challenges.isPublic, true)))
+    .groupBy(challenges.id)
+    .orderBy(challenges.updatedAt);
+  res.json(rows);
 });
 
 usersRouter.delete("/:id/follow", async (req, res) => {
