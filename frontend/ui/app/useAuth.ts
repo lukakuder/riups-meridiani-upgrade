@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addAuthorization, ApiError, clearAuthorization } from '@/api/api';
-import { getCurrentUser, login, register } from '@/api/apiAuthService';
-import type { AuthResponse, AuthUser, LoginData, RegistrationData } from '@/api/types';
-
+import { getCurrentUser, login, register, updateProfile as saveProfile } from '@/api/apiAuthService';
+import type { AuthResponse, AuthUser, LoginData, RegistrationData, UpdateProfileData } from '@/api/types';
 const TOKEN_KEY = 'meridiani.token';
 
 export function useAuth() {
@@ -42,5 +41,6 @@ export function useAuth() {
     logout,
     login: async (data: LoginData) => signIn(await login(data)),
     register: async (data: RegistrationData) => signIn(await register(data)),
+    updateProfile: async (data: UpdateProfileData) => setUser(await saveProfile(data)),
   };
 }

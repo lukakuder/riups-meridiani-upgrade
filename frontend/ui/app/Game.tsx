@@ -1,33 +1,37 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useGeoLayer } from '@/stores/geoJsonDataStore';
 import type {
-  EuropeMapClickEvent,
-  EuropeMapDisplay,
-  EuropeMapRefHandle,
+  WorldMapClickEvent,
+  WorldMapDisplay,
+  WorldMapRefHandle,
   QuestionFeedback,
 } from '@meridiani/components';
 import {
   Card,
   CardsModal,
   CountryGuessPanel,
-  EuropeMap,
+  WorldMap,
   FloatingPanel,
   GameButton,
   GameplayInstructions,
   Leaderboards,
   LoadingSpinner,
+  MultipleChoicePanel,
   Overlay,
   PlayerScore,
   QuestionPanel,
   ResultSummary,
+  TextAnswerPanel,
+  Modal,
 } from '@meridiani/components';
+
 import type {
   LeaderboardContent,
   LeaderboardEntry as ComponentLeaderboardEntry,
   ResultSummaryContent,
 } from '@meridiani/components';
-import { getBundledMapGeoData } from '@/api/apiGeoService';
 import {
   checkCountryGuess,
   createCountryGuessGame,
@@ -35,20 +39,38 @@ import {
   pauseCountryGuessGame,
   resumeCountryGuessGame,
   skipCountry,
-} from '@/service/countryGuessService';
-import { getMapGeoData } from '@/service/geoService';
-import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/service/questionsService';
+} from '@/services/countryGuessService';
+import { getPresets } from '@/api/presets';
+import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/services/questionsService';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
-import { GAME_MODES, type GameMode, type GamePhase, type QuestionResult, useGame } from './useGame';
+import { GAME_MODES, type GamePhase, type QuestionResult, useGame } from './useGame';
 import { useAuth } from './useAuth';
 import AccountControls from './AccountControls';
 import AppLoadingSpinner from './AppLoadingSpinner';
 import AuthDialog from './AuthDialog';
 import PointsAward from './PointsAward';
 import styles from './page.module.css';
-
+import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
+import { checkTextAnswer } from '@/api/textAnswerQuestions';
+import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import {
+  checkChallengeAnswer,
+  checkNameAnswer,
+  getChallengeQuestions,
+  getPresetQuestions,
+  skipNameQuestion,
+} from '@/api/apiQuestionsService';
+import type { GameMode, LngLat, Preset, Question } from '@/api/types';
+import type { ChallengeSummary } from '@/api/challengesService';
+import ChallengePlayer from './ChallengePlayer';
+import FollowingPanel from './FollowingPanel';
 setWorkerUrl('maplibre-gl-worker.mjs');
+
+import {
+  CONTINENTS, type Continent, type ChallengeRegion, type ChallengeGameType,
+  CHALLENGE_GAME_TYPES, CHALLENGE_TYPE_CATEGORIES,
+} from "@/api/types";
 
 const LEADERBOARD_CONTENT: LeaderboardContent = {
   ...gameText.leaderboard,
@@ -58,10 +80,12 @@ const RESULT_SUMMARY_CONTENT: ResultSummaryContent = {
   ...gameText.results,
   correctAnswerLabel: (answer) => gameText.results.correctAnswerLabel(String(answer)),
 };
+
 const COUNTRY_GUESS_SUMMARY_CONTENT: ResultSummaryContent = {
   ...RESULT_SUMMARY_CONTENT,
   ...gameText.countryGuess.results,
 };
+
 // Lestvice so po točkah, igra Ugotovi državo pa za zdaj rezultatov še ne shranjuje
 const LEADERBOARD_TABS = GAME_MODES.filter((mode) => mode.kind === 'map').map(({ id, name }) => ({
   id: String(id),
@@ -71,7 +95,12 @@ const LEADERBOARD_TABS = GAME_MODES.filter((mode) => mode.kind === 'map').map(({
 const maxPointsPerQuestion = 1000;
 const pointsPerCountryHit = 1;
 const STOPWATCH_INTERVAL_MS = 100;
-const DEFAULT_DISPLAY: EuropeMapDisplay = { country: true };
+const DEFAULT_DISPLAY: WorldMapDisplay = { country: true };
+
+const displayForType = (typeId?: string): WorldMapDisplay =>
+  typeId === 'country' ? { city: true } : DEFAULT_DISPLAY;
+
+const MAX_CARDS = 6;
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : gameText.errors.unknown);
 
@@ -79,17 +108,63 @@ function Game() {
   const [game, dispatch] = useGame();
   const auth = useAuth();
   const currentPlayer = auth.user?.username ?? gameText.playerName;
-  const mapRef = useRef<EuropeMapRefHandle>(null);
+  const mapRef = useRef<WorldMapRefHandle>(null);
   const gameStateRef = useRef(game.phase);
   const selectedMarker = useRef<Marker | null>(null);
   const checkingAnswer = useRef(false);
   const modeRequestId = useRef(0);
   const answerRequestId = useRef(0);
-  const [geojson, setGeojson] = useState(getBundledMapGeoData);
-  const [mapDataVersion, setMapDataVersion] = useState(0);
+
+  const { data: geojson, status: mapStatus, error: mapLoadError } = useGeoLayer('countries');
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const isMapReady = isMapLoaded && mapStatus === 'ready';
+  const mapError = mapLoadError ? gameText.errors.mapApiFallback(mapLoadError) : null;
+
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [playingChallenge, setPlayingChallenge] = useState<ChallengeSummary | null>(null);
+
+  const [isCustomChallengeOpen, setIsCustomChallengeOpen] = useState(false);
+
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [presetSearch, setPresetSearch] = useState('');
+  const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timeout = setTimeout(() => {
+      getPresets(presetSearch.trim())
+        .then((result) => { if (!cancelled) setPresets(result); })
+        .catch((error: unknown) => {
+          if (!cancelled) dispatch({ type: 'error', message: gameText.presets.loadError(errorMessage(error)) });
+        });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timeout); };
+  }, [presetSearch, dispatch]);
+
+  const [challengeRegion, setChallengeRegion] = useState<ChallengeRegion | null>(null);
+  const [challengeContinents, setChallengeContinents] = useState<Continent[]>([]);
+  const [challengeGameType, setChallengeGameType] = useState<ChallengeGameType | null>(null);
+  const challengeRegionKind = challengeRegion ?? (challengeContinents.length > 0 ? 'continents' : null);
+  const challengeGameTypes = challengeRegionKind ? CHALLENGE_GAME_TYPES[challengeRegionKind] : [];
+
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizResult, setQuizResult] = useState<{ isCorrect: boolean; correctAnswer: string }>();
+  const quizQuestion = quizQuestions[quizIndex];
+
+  const [quizCoordinates, setQuizCoordinates] = useState<LngLat | null>(null);
+  const [quizMapFeedback, setQuizMapFeedback] = useState<QuestionFeedback>();
+  const isQuizMapQuestion = quizQuestion?.kind === 'map';
+
+  const nextQuizQuestion = () => {
+    clearMap(true);
+    setQuizCoordinates(null);
+    setQuizMapFeedback(undefined);
+    setQuizResult(undefined);
+    setQuizIndex((index) => index + 1);
+  };
+
   const [leaderboardData, setLeaderboardData] = useState<{
     modeId: number;
     entries: ComponentLeaderboardEntry[];
@@ -99,7 +174,6 @@ function Game() {
     number | null
   >(GAME_MODES[0].id);
   const leaderboardRequestId = useRef(0);
-  const [mapError, setMapError] = useState<string | null>(null);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
   const gameState = game.phase;
   const display = game.activeMode?.display ?? DEFAULT_DISPLAY;
@@ -117,24 +191,34 @@ function Game() {
   const isQuizComplete = game.phase === 'completed';
   const isPaused = game.phase === 'paused';
   const isModalOpen = game.phase === 'selecting' || isPaused;
-  const isCountryGuess = game.activeMode?.kind === 'countryGuess';
-  const isCountryGuessRunning = isCountryGuess && game.phase === 'started';
-  const highlightedCountries =
-    (isCountryGuessRunning || (isCountryGuess && isPaused)) && currentQuestion && 'mapCountries' in currentQuestion
-      ? currentQuestion.mapCountries
-      : null;
-  const lastResult = game.questionResults[game.questionResults.length - 1];
+const isCountryGuess = game.activeMode?.kind === 'countryGuess';
+const isCountryGuessRunning = isCountryGuess && game.phase === 'started';
+// Vprašanje "vpiši ime države" znotraj mešane igre; samostojna igra ima svojo sejo
+const isNameQuestion = !isCountryGuess && currentQuestion?.kind === 'name';
+const isNameRunning = isNameQuestion && game.phase === 'started';
+const showsHighlight =
+  isCountryGuessRunning || (isCountryGuess && isPaused) || isNameRunning || (isNameQuestion && isPaused);
+const highlightedCountries = showsHighlight ? (currentQuestion?.mapCountries ?? null) : null;
+const lastResult = game.questionResults[game.questionResults.length - 1];
+// Prejšnji rezultat se pokaže le, če je bilo prejšnje vprašanje tudi z vpisom imena
+const showPreviousResult = isCountryGuess || game.questions[game.questionIndex - 1]?.kind === 'name';
   const notices = [mapError, activeLeaderboardError, game.error].filter(
     (notice): notice is string => notice !== null,
   );
 
   useEffect(() => {
+    if (isCountryGuess) {
+      console.log('highlight', { isMapReady, phase: game.phase, highlightedCountries });
+    }
+  }, [isCountryGuess, isMapReady, game.phase, highlightedCountries]);
+
+  useEffect(() => {
     gameStateRef.current = game.phase;
   }, [game.phase]);
 
-  const clearMap = () => {
+  const clearMap = (keepView = false) => {
     selectedMarker.current = null;
-    mapRef.current?.clear();
+    mapRef.current?.clear({ keepView });
   };
 
   const resetGame = (phase: GamePhase) => {
@@ -180,13 +264,21 @@ function Game() {
     }
   };
 
-  const selectMode = async (mode: GameMode) => {
+  const selectMode = async (mode: GameMode, loadQuestions?: () => Promise<Question[]>) => {
     resetGame('selecting');
     const requestId = ++modeRequestId.current;
     dispatch({ type: 'loading', modeId: mode.id });
     try {
       const countryGuessGame = mode.kind === 'countryGuess' ? await createCountryGuessGame() : null;
-      const questions = mode.kind === 'countryGuess' ? (countryGuessGame?.questions ?? []) : await getQuestionsForType(mode.type);
+      const questionLoader = loadQuestions ?? (() => {
+        if (!mode.preset) {
+          throw new Error('Igralni način nima določene kategorije vprašanj.');
+        }
+        return getQuestionsForType(mode.preset.category);
+      });
+      const questions = mode.kind === 'countryGuess'
+        ? (countryGuessGame?.questions ?? [])
+        : await questionLoader();
       if (requestId !== modeRequestId.current) return;
       if (questions.length === 0) {
         dispatch({ type: 'error', message: gameText.errors.noQuestions });
@@ -207,8 +299,18 @@ function Game() {
     }
   };
 
-  const selectMapLocation = (data: EuropeMapClickEvent) => {
-    if (game.phase !== 'started' || isCountryGuess || isAnswerSubmitted || checkingAnswer.current) {
+
+  const selectMapLocation = (data: WorldMapClickEvent) => {
+    if (isQuizMapQuestion) {
+      if (quizMapFeedback) return;
+      if (selectedMarker.current) {
+        mapRef.current?.remove(selectedMarker.current);
+      }
+      selectedMarker.current = mapRef.current?.addMarker(data.lngLat) ?? null;
+      setQuizCoordinates({ lng: data.lngLat.lng, lat: data.lngLat.lat });
+      return;
+    }
+    if (game.phase !== 'started' || isCountryGuess || isNameQuestion || isAnswerSubmitted || checkingAnswer.current) {
       return;
     }
     const coordinates = { lng: data.lngLat.lng, lat: data.lngLat.lat };
@@ -218,6 +320,22 @@ function Game() {
     }
     selectedMarker.current = mapRef.current?.addMarker(data.lngLat) ?? null;
     dispatch({ type: 'selectAnswer', coordinates, answer });
+  };
+
+  const answerQuizMapQuestion = async () => {
+    if (quizQuestion?.kind !== 'map' || !quizCoordinates) return;
+    if (!quizQuestion.geoObjectId) return;
+    const result = await checkChallengeAnswer({ geoObjectId: quizQuestion.geoObjectId, answer: quizCoordinates });
+    const correctLocation = new MapLngLat(result.correctAnswer.lng, result.correctAnswer.lat);
+
+    if (selectedMarker.current) {
+      mapRef.current?.addDottedLine(selectedMarker.current.getLngLat(), correctLocation);
+    }
+    mapRef.current?.addAnswerMarker(correctLocation);
+
+    setQuizMapFeedback(
+      result.correctness === 'yes' ? 'correct' : result.correctness === 'partially' ? 'close' : 'incorrect',
+    );
   };
 
   const submitAnswer = async (answer: string) => {
@@ -236,25 +354,30 @@ function Game() {
     const requestId = ++answerRequestId.current;
     dispatch({ type: 'error', message: null });
     try {
-      const result = await checkQuestionAnswer({
-        questionId: currentQuestion.id,
-        answer: game.selectedCoordinates,
-      });
+      const result = currentQuestion.geoObjectId
+        ? await checkChallengeAnswer({ geoObjectId: currentQuestion.geoObjectId, answer: game.selectedCoordinates })
+        : await checkQuestionAnswer({ questionId: currentQuestion.id, answer: game.selectedCoordinates });
     if (requestId !== answerRequestId.current) return;
 
-  const correctLocation = new MapLngLat(
-    result.correctAnswer.lng,
-    result.correctAnswer.lat,
-  );
-
   const guessedLocation = selectedMarker.current?.getLngLat();
+  // Pri točki pokažemo pin, pri črti ali območju pa obliko in podatke ob njej najbližji točki
+  const isShape = result.geometry.type !== 'Point';
+  const answerPoint = isShape ? result.nearestPoint : result.correctAnswer;
+  const answerLocation = new MapLngLat(answerPoint.lng, answerPoint.lat);
 
-  if (guessedLocation) {
-    mapRef.current?.addDottedLine(guessedLocation, correctLocation);
+  if (isShape) {
+    mapRef.current?.showAnswerShape(result.geometry, answerLocation);
   }
 
-  mapRef.current?.showAnswerLocation(correctLocation);
-  mapRef.current?.addAnswerMarker(correctLocation);
+  // Pri kliku znotraj območja je razdalja 0 in črte ni
+  if (guessedLocation && (!isShape || result.distanceKm > 0)) {
+    mapRef.current?.addDottedLine(guessedLocation, answerLocation);
+  }
+
+  if (!isShape) {
+    mapRef.current?.showAnswerLocation(answerLocation);
+    mapRef.current?.addAnswerMarker(answerLocation);
+  }
 
   const distance = result.distanceKm;
 
@@ -263,13 +386,9 @@ function Game() {
       ? `${Math.round(distance * 1000)} m`
       : `${Math.round(distance)} km`;
 
-  const locationName =
-    currentQuestion.locationName ??
-    currentQuestion.prompt.replace(/^Poišči\s+/i, '').trim();
-
   mapRef.current?.addAnswerPopup(
-    correctLocation,
-    locationName,
+    answerLocation,
+    result.locationName,
     currentQuestion.fact,
     distanceLabel,
     result.correctness === 'yes'
@@ -327,7 +446,7 @@ function Game() {
       dispatch({ type: 'phase', phase: 'completed' });
       return;
     }
-    clearMap();
+    clearMap(true);
     dispatch({ type: 'nextQuestion' });
   };
 
@@ -401,6 +520,59 @@ function Game() {
     }
   };
 
+  const answerNameQuestion = async (answer?: string) => {
+  if (
+    game.phase !== 'started' ||
+    currentQuestion?.kind !== 'name' ||
+    currentQuestion.countryId === undefined ||
+    checkingAnswer.current
+  ) {
+    return;
+  }
+
+  checkingAnswer.current = true;
+  const requestId = ++answerRequestId.current;
+  dispatch({ type: 'error', message: null });
+  try {
+    const result = answer
+      ? await checkNameAnswer(currentQuestion.countryId, answer)
+      : await skipNameQuestion(currentQuestion.countryId);
+    if (requestId !== answerRequestId.current) return;
+
+    // Napačen poskus ne konča vprašanja; igralec lahko poskuša znova ali gre naprej
+    if (answer && !result.isCorrect) {
+      dispatch({ type: 'wrongGuess', answer });
+      return;
+    }
+
+    dispatch({
+      type: 'submitAnswer',
+      feedback: result.isCorrect ? 'correct' : 'incorrect',
+      result: {
+        prompt: currentQuestion.prompt,
+        submittedAnswer: answer ?? '',
+        correctAnswer: result.correctAnswer ?? '',
+        isCorrect: result.isCorrect,
+        pointsEarned: result.isCorrect ? maxPointsPerQuestion : 0,
+        quality: result.isCorrect ? 'good' : 'bad',
+      },
+    });
+    if (game.questionIndex === game.questions.length - 1) {
+      dispatch({ type: 'phase', phase: 'completed' });
+    } else {
+      dispatch({ type: 'nextQuestion' });
+    }
+  } catch (error) {
+    if (requestId === answerRequestId.current) {
+      dispatch({ type: 'error', message: gameText.errors.checkAnswer(errorMessage(error)) });
+    }
+  } finally {
+    if (requestId === answerRequestId.current) {
+      checkingAnswer.current = false;
+    }
+  }
+};
+
   const finishCountryGuess = async () => {
     const gameId = game.countryGuessGameId;
     if (!gameId || checkingAnswer.current) return;
@@ -436,28 +608,9 @@ function Game() {
   }, [isCountryGuessRunning, dispatch]);
 
   useEffect(() => {
+    if (!isMapReady) return;
     mapRef.current?.highlightCountries(highlightedCountries);
-  }, [highlightedCountries]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getMapGeoData(controller.signal)
-      .then((mapData) => {
-        if (gameStateRef.current !== 'ready') {
-          return;
-        }
-        setIsMapLoaded(false);
-        setGeojson(mapData);
-        setMapDataVersion((version) => version + 1);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setMapError(gameText.errors.mapApiFallback(errorMessage(error)));
-        }
-      });
-
-    return () => controller.abort();
-  }, []);
+  }, [highlightedCountries, isMapReady]);
 
   useEffect(() => {
     const requestId = ++leaderboardRequestId.current;
@@ -496,11 +649,68 @@ function Game() {
     setLeaderboardError(null);
   };
 
+  const closeCustomChallenge = () => {
+    setIsCustomChallengeOpen(false);
+    setChallengeRegion(null);
+    setChallengeContinents([]);
+    setChallengeGameType(null);
+  };
+
+  const selectChallengeRegion = (region: ChallengeRegion) => {
+    setChallengeRegion(region);
+    setChallengeContinents([]);
+    setChallengeGameType(null);
+  };
+
+  const toggleChallengeContinent = (continent: Continent) => {
+    const next = challengeContinents.includes(continent) ? challengeContinents.filter((c) => c !== continent) : [...challengeContinents, continent];
+    if (challengeRegion || next.length === 0) setChallengeGameType(null);
+
+    setChallengeRegion(null);
+    setChallengeContinents(next);
+  };
+
+  const startCustomChallenge = async () => {
+    if (!challengeRegionKind || !challengeGameType) return;
+    const gameType = challengeGameType;
+    const regions = challengeRegion
+      ? challengeRegion === 'slovenia' ? ['slovenia'] : []
+      : challengeContinents.map((c) => c.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+
+    await selectMode(
+      {
+        ...GAME_MODES[0],
+        name: gameText.modes.customChallenge.gameTypes[gameType].name,
+        display: gameType === 'countries' ? { city: true } : { country: true },
+      } as GameMode,
+      () => getChallengeQuestions(CHALLENGE_TYPE_CATEGORIES[gameType], regions),
+    );
+    closeCustomChallenge();
+  };
+
+  const startPreset = async (preset: Preset) => {
+    const typeId = preset.categories.find((category) => category.kind === 'type')?.id;
+    setLoadingPresetId(preset.id);
+    await selectMode(
+      {
+        ...GAME_MODES[0],
+        name: preset.name,
+        description: preset.description,
+        icon: preset.icon,
+        display: displayForType(typeId),
+      } as GameMode,
+      () => getPresetQuestions(preset.id),
+    );
+    setLoadingPresetId(null);
+  };
+
+  const extraCards = 1;
+  const visiblePresets = presets.slice(0, Math.max(MAX_CARDS - extraCards, 0));
+
   return (
     <main className={styles.shell}>
       <div className={styles.map}>
-        <EuropeMap
-          key={mapDataVersion}
+        <WorldMap
           ref={mapRef}
           geojson={geojson}
           display={display}
@@ -509,19 +719,19 @@ function Game() {
           onLoaded={() => setIsMapLoaded(true)}
         />
       </div>
-      {gameState !== 'started' && (
+      {gameState !== 'started' && !isQuizMapQuestion && (
         <Overlay blur className={styles.mapBlurOverlay}>
           {gameState === 'ready' && !isHelpOpen && (
             <div className={styles.startButton}>
               <GameButton
                 type="start"
-                disabled={!isMapLoaded}
+                disabled={!isMapReady}
                 onClick={() => {
                   setIsHelpOpen(false);
                   start();
                 }}
               />
-              {!isMapLoaded && (
+              {!isMapReady && (
                 <LoadingSpinner
                   className={styles.startSpinner}
                   role="status"
@@ -572,7 +782,26 @@ function Game() {
             hover
             onClick={() => setIsHelpOpen(true)}
           />
-          <AccountControls user={auth.user} onLogin={() => setIsAuthOpen(true)} onLogout={auth.logout} />
+          <GameButton
+            type="next"
+            label={gameText.quiz.testButton}
+            hover
+            onClick={async () => {
+              clearMap();
+              setQuizCoordinates(null);
+              setQuizMapFeedback(undefined);
+              setQuizResult(undefined);
+              setQuizIndex(0);
+              setQuizQuestions(await getQuizQuestions('capitals'));
+            }}
+          />
+          <AccountControls
+            user={auth.user}
+            onLogin={() => setIsAuthOpen(true)}
+            onLogout={auth.logout}
+            onUpdateProfile={auth.updateProfile}
+            onPlayChallenge={setPlayingChallenge}
+          />
         </FloatingPanel>
       )}
       {gameState === 'started' && (
@@ -599,7 +828,7 @@ function Game() {
           {isAnswerSubmitted && !isCountryGuess && (
             <PointsAward points={game.questionResults[game.questionIndex].pointsEarned} />
           )}
-          {isCountryGuessRunning && currentQuestion && (
+          {(isCountryGuessRunning || isNameRunning) && currentQuestion &&(
             <FloatingPanel position="left-center" mobilePosition="bottom-center">
               <CountryGuessPanel
                 key={currentQuestion.id}
@@ -611,19 +840,20 @@ function Game() {
                 wrongAnswer={game.selectedAnswer}
                 wrongAnswerMessage={gameText.countryGuess.wrongAnswer}
                 previousResult={
-                  lastResult && {
-                    isCorrect: lastResult.isCorrect,
-                    message: lastResult.isCorrect
-                      ? gameText.countryGuess.previousCorrect(String(lastResult.correctAnswer))
-                      : gameText.countryGuess.previousSkipped(String(lastResult.correctAnswer)),
+                  showPreviousResult && 
+                  lastResult 
+                    ? { isCorrect: lastResult.isCorrect, message: lastResult.isCorrect 
+                      ? gameText.countryGuess.previousCorrect(String(lastResult.correctAnswer)) 
+                      : gameText.countryGuess.previousSkipped(String(lastResult.correctAnswer)) 
+                    } 
+                    : undefined
                   }
-                }
-                onSubmit={(answer) => void answerCountryGuess(answer)}
-                onSkip={() => void answerCountryGuess()}
+                onSubmit={(answer) => void (isCountryGuess ? answerCountryGuess(answer) : answerNameQuestion(answer))}
+                onSkip={() => void (isCountryGuess ? answerCountryGuess() : answerNameQuestion())}
               />
             </FloatingPanel>
           )}
-          {gameState === 'started' && !isCountryGuess && (
+          {gameState === 'started' && !isCountryGuess && !isNameQuestion && (
             <FloatingPanel position="left-center" mobilePosition="bottom-center">
               <QuestionPanel
                 question={currentQuestion}
@@ -638,19 +868,47 @@ function Game() {
         </>
       )}
       {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && (
-        <Leaderboards
-          entries={leaderboards}
-          currentPlayerName={currentPlayer}
-          content={LEADERBOARD_CONTENT}
-          tabs={LEADERBOARD_TABS}
-          activeTabId={String(leaderboardModeId)}
-          onTabChange={selectLeaderboardMode}
-          isLoading={isLoadingLeaderboards}
-          loadingLabel={<AppLoadingSpinner label={gameText.leaderboard.loadingState} />}
-        />
+        <FollowingPanel user={auth.user} onPlayChallenge={setPlayingChallenge} />
+      )}
+      {quizQuestion?.kind === 'choice' && (
+        <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
+          <MultipleChoicePanel
+            key={`choice-${quizQuestion.id}`}
+            prompt={quizQuestion.prompt}
+            options={quizQuestion.options}
+            correctAnswer={quizResult?.correctAnswer}
+            onSubmit={async (answer) => setQuizResult(await checkMultipleChoiceAnswer(quizQuestion.id, answer))}
+            onNext={nextQuizQuestion}
+          />
+        </FloatingPanel>
+      )}
+      {quizQuestion?.kind === 'text' && (
+        <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
+          <TextAnswerPanel
+            key={`text-${quizQuestion.id}`}
+            prompt={quizQuestion.prompt}
+            isCorrect={quizResult?.isCorrect}
+            correctAnswer={quizResult?.correctAnswer}
+            placeholder={gameText.textAnswer.placeholder}
+            onSubmit={async (answer) => setQuizResult(await checkTextAnswer(quizQuestion.id, answer))}
+            onNext={nextQuizQuestion}
+          />
+        </FloatingPanel>
+      )}
+      {quizQuestion?.kind === 'map' && (
+        <FloatingPanel position="left-center" mobilePosition="bottom-center" priority="high">
+          <QuestionPanel
+            key={`map-${quizQuestion.id}`}
+            question={quizQuestion}
+            selectedAnswer={quizCoordinates ? formatCoordinates(quizCoordinates) : undefined}
+            onSubmit={() => void answerQuizMapQuestion()}
+            feedback={quizMapFeedback}
+            onNext={nextQuizQuestion}
+          />
+        </FloatingPanel>
       )}
       <CardsModal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && !isCustomChallengeOpen}
         backButton={
           gameState === 'selecting'
             ? {
@@ -671,21 +929,125 @@ function Game() {
           )
         }
       >
-        {!game.activeMode &&
-          GAME_MODES.map((mode) => (
-            <Card key={mode.name} onClick={() => void selectMode(mode)}>
-              <span className={styles.cardIcon}>{mode.icon}</span>
-              <span className={styles.cardTitle}>{mode.name}</span>
-              <span className={styles.cardDescription}>{mode.description}</span>
-              <span className={styles.cardAction}>
-                {game.loadingModeId === mode.id ? gameText.modes.loadingAction : gameText.modes.startAction}
-                {game.loadingModeId !== mode.id && <span> {gameText.modes.actionArrow}</span>}
-              </span>
+        {!game.activeMode && (
+          <>
+            <input
+              className={styles.presetSearch}
+              type="search"
+              value={presetSearch}
+              onChange={(event) => setPresetSearch(event.target.value)}
+              aria-label={gameText.presets.searchLabel}
+              placeholder={gameText.presets.searchPlaceholder}
+            />
+            
+            {visiblePresets.map((preset) => (
+              <Card key={preset.id} onClick={() => void startPreset(preset)}>
+                <span className={styles.cardIcon}>{preset.icon}</span>
+                <span className={styles.cardTitle}>{preset.name}</span>
+                <span className={styles.cardDescription}>{preset.description}</span>
+
+                <span className={styles.cardAction}>
+                  {loadingPresetId === preset.id ? gameText.modes.loadingAction : gameText.modes.startAction}
+                  {loadingPresetId !== preset.id && <span> {gameText.modes.actionArrow}</span>}
+                </span>
+              </Card>
+            ))}
+            {presets.length === 0 && presetSearch && <p className={styles.presetNoResults}>{gameText.presets.noResults}</p>}
+
+            <Card key="static-card" onClick={() => setIsCustomChallengeOpen(true)}>
+              <span className={styles.cardIcon}>{gameText.modes.customChallenge.icon}</span>
+              <span className={styles.cardTitle}>{gameText.modes.customChallenge.name}</span>
+              <span className={styles.cardDescription}>{gameText.modes.customChallenge.description}</span>
+              <span className={styles.cardAction}>{gameText.modes.customChallenge.action}</span>
             </Card>
-          ))}
+          </>
+        )}
       </CardsModal>
+      {isCustomChallengeOpen && (
+        <Modal isOpen>
+          <FloatingPanel position="center" priority="high" className={styles.customChallengePanel}>
+            <div className={styles.customChallengeBack}>
+              <GameButton type="back" label={gameText.controls.back} onClick={closeCustomChallenge} />
+            </div>
+            <p className={styles.customChallengeEyebrow}>{gameText.modes.customChallenge.eyebrow}</p>
+            <h1 className={styles.customChallengeTitle}>{gameText.modes.customChallenge.title}</h1>
+            <p className={styles.customChallengeDescription}>{gameText.modes.customChallenge.modalDescription}</p>
+
+            <h2 className={styles.customChallengeSection}>{gameText.modes.customChallenge.regionTitle}</h2>
+            <div className={styles.customChallengeOptions}>
+              {(['slovenia', 'world'] as const).map((region) => (
+                <Card
+                  key={region}
+                  aria-pressed={challengeRegion === region}
+                  className={[
+                    styles.customChallengeOption,
+                    challengeRegion === region ? styles.customChallengeSelected : '',
+                  ].join(' ')}
+                  onClick={() => selectChallengeRegion(region)}
+                >
+                  <span className={styles.cardTitle}>{gameText.modes.customChallenge.regions[region]}</span>
+                </Card>
+              ))}
+              {CONTINENTS.map((continent) => (
+                <Card
+                  key={continent}
+                  aria-pressed={challengeContinents.includes(continent)}
+                  className={[
+                    styles.customChallengeOption,
+                    challengeContinents.includes(continent) ? styles.customChallengeSelected : '',
+                  ].join(' ')}
+                  onClick={() => toggleChallengeContinent(continent)}
+                >
+                  <span className={styles.cardTitle}>{gameText.modes.customChallenge.regions[continent]}</span>
+                </Card>
+              ))}
+            </div>
+
+            {challengeRegionKind && (
+              <>
+                <h2 className={styles.customChallengeSection}>{gameText.modes.customChallenge.gameTypeTitle}</h2>
+                <div className={styles.customChallengeOptions}>
+                  {challengeGameTypes.map((type) => (
+                    <Card
+                      key={type}
+                      aria-pressed={challengeGameType === type}
+                      className={[
+                        styles.customChallengeOption,
+                        challengeGameType === type ? styles.customChallengeSelected : '',
+                      ].join(' ')}
+                      onClick={() => setChallengeGameType(type)}
+                    >
+                      <span className={styles.cardTitle}>{gameText.modes.customChallenge.gameTypes[type].name}</span>
+                      <span className={styles.cardDescription}>
+                        {gameText.modes.customChallenge.gameTypes[type].description}
+                      </span>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className={styles.customChallengeFooter}>
+              <GameButton
+                type="start"
+                label={gameText.modes.startAction}
+                disabled={!challengeRegionKind || !challengeGameType}
+                onClick={() => void startCustomChallenge()}
+              />
+            </div>
+          </FloatingPanel>
+        </Modal>
+      )}
+
       {isAuthOpen && (
         <AuthDialog onClose={() => setIsAuthOpen(false)} onLogin={auth.login} onRegister={auth.register} />
+      )}
+      {playingChallenge && (
+        <ChallengePlayer
+          challengeId={playingChallenge.id}
+          title={playingChallenge.title}
+          onExit={() => setPlayingChallenge(null)}
+        />
       )}
       <footer className={styles.projectFooter}>
         <strong>{gameText.footer.name}</strong>

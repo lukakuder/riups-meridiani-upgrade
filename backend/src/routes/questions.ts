@@ -1,19 +1,20 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { Router } from "express";
 import { db } from "../db/index.js";
-import { questions } from "../db/schema.js";
-import { scoreAnswer, scoreCountryAnswer, type LngLat } from "../scoring.js";
+import {
+  geoObjectCategories,
+  geoObjects,
+  questions,
+  multipleChoiceQuestions,
+  textAnswerQuestions,
+} from "../db/schema.js";
+import { gameModes, getGameMode } from "../gameModes.js";
+import { scoreAnswer, type LngLat } from "../scoring.js";
+import { isAcceptedCountryName } from "../countryGuess.js";
 
 const QUESTIONS_PER_GAME = 10;
 
-// Način igre na frontendu in kategorija vprašanj, ki jo uporablja
-const gameModeCategories = {
-  cities: "capitals",
-  countries: "countries",
-} as const;
-
-const isGameMode = (value: unknown): value is keyof typeof gameModeCategories =>
-  typeof value === "string" && Object.hasOwn(gameModeCategories, value);
+const invalidTypeError = `Parameter type mora biti eden od: ${Object.keys(gameModes).join(", ")}`;
 
 const isLngLat = (value: unknown): value is LngLat => {
   const { lng, lat } = (value ?? {}) as Record<string, unknown>;
@@ -28,24 +29,40 @@ const isLngLat = (value: unknown): value is LngLat => {
 export const questionsRouter = Router();
 
 questionsRouter.get("/", async (req, res) => {
-  const { type } = req.query;
-  if (!isGameMode(type)) {
-    res.status(400).json({ error: `Parameter type mora biti eden od: ${Object.keys(gameModeCategories).join(", ")}` });
+  const mode = getGameMode(req.query.type);
+  if (!mode) {
+    res.status(400).json({ error: invalidTypeError });
     return;
   }
 
-  // Brez lng in lat, da pravilni odgovor ni viden pred oddajo
-  const rows = await db
-    .select({
+  const objectsInCategory = db
+    .select({ id: geoObjectCategories.geoObjectId })
+    .from(geoObjectCategories)
+    .where(eq(geoObjectCategories.categoryId, mode.category));
+
+  // Največ eno vprašanje na objekt, ker jih ima lahko več (npr. Islandija kot država in otok).
+  // Brez lng in lat, da pravilni odgovor ni viden pred oddajo.
+  const candidates = db
+    .selectDistinctOn([questions.geoObjectId], {
       id: questions.id,
       prompt: questions.prompt,
       hint: questions.hint,
       fact: questions.fact,
     })
     .from(questions)
-    .where(eq(questions.category, gameModeCategories[type]))
-    .orderBy(sql`random()`)
-    .limit(QUESTIONS_PER_GAME);
+    .innerJoin(geoObjects, eq(questions.geoObjectId, geoObjects.id))
+    .where(
+      and(
+        inArray(questions.geoObjectId, objectsInCategory),
+        // Vprašanja za igro Ugotovi državo niso namenjena klikanju na zemljevid
+        ne(questions.category, "guess_country"),
+        mode.shapesOnly ? sql`${geoObjects.geometry}->>'type' <> 'Point'` : undefined,
+      ),
+    )
+    .orderBy(questions.geoObjectId, sql`random()`)
+    .as("candidates");
+
+  const rows = await db.select().from(candidates).orderBy(sql`random()`).limit(QUESTIONS_PER_GAME);
 
   res.json(rows);
 });
@@ -58,8 +75,14 @@ questionsRouter.post("/check", async (req, res) => {
   }
 
   const [question] = await db
-    .select({ lng: questions.lng, lat: questions.lat, country: questions.country })
+    .select({
+      lng: questions.lng,
+      lat: questions.lat,
+      geometry: geoObjects.geometry,
+      locationName: geoObjects.name,
+    })
     .from(questions)
+    .innerJoin(geoObjects, eq(questions.geoObjectId, geoObjects.id))
     .where(eq(questions.id, questionId as number));
 
   if (!question) {
@@ -67,10 +90,85 @@ questionsRouter.post("/check", async (req, res) => {
     return;
   }
 
-  const { country, ...correctAnswer } = question;
-  const score = country
-    ? scoreCountryAnswer(answer, correctAnswer, country)
-    : scoreAnswer(answer, correctAnswer);
+  // lng in lat sta samo točka za prikaz, točkuje se po geometriji objekta
+  const { geometry, locationName, ...correctAnswer } = question;
 
-  res.json({ correctAnswer, ...score });
+  res.json({ correctAnswer, geometry, locationName, ...scoreAnswer(answer, geometry) });
+});
+
+questionsRouter.get("/multiple-choice", async (req, res) => {
+  const mode = getGameMode(req.query.type);
+  if (!mode) {
+    res.status(400).json({ error: invalidTypeError });
+    return;
+  }
+  const rows = await db
+    .select({
+      id: multipleChoiceQuestions.id,
+      prompt: multipleChoiceQuestions.prompt,
+      options: multipleChoiceQuestions.options,
+    })
+    .from(multipleChoiceQuestions)
+    .where(inArray(multipleChoiceQuestions.category, mode.quizCategories))
+    .orderBy(sql`random()`)
+    .limit(QUESTIONS_PER_GAME);
+
+  res.json(rows);
+});
+
+questionsRouter.post("/multiple-choice/check", async (req, res) => {
+  const { questionId, answer } = (req.body ?? {}) as Record<string, unknown>;
+  if (!Number.isInteger(questionId) || typeof answer !== "string") {
+    res.status(400).json({ error: "Telo zahteve mora vsebovati questionId in answer" });
+    return;
+  }
+
+  const [question] = await db
+    .select({ answer: multipleChoiceQuestions.answer })
+    .from(multipleChoiceQuestions)
+    .where(eq(multipleChoiceQuestions.id, questionId as number));
+
+  if (!question) {
+    res.status(404).json({ error: `Vprašanje ${questionId} ne obstaja` });
+    return;
+  }
+
+  res.json({ isCorrect: answer === question.answer, correctAnswer: question.answer });
+});
+
+questionsRouter.get("/text-answer", async (req, res) => {
+  const mode = getGameMode(req.query.type);
+  if (!mode) {
+    res.status(400).json({ error: invalidTypeError });
+    return;
+  }
+
+  const rows = await db
+    .select({ id: textAnswerQuestions.id, prompt: textAnswerQuestions.prompt })
+    .from(textAnswerQuestions)
+    .where(inArray(textAnswerQuestions.category, mode.quizCategories))
+    .orderBy(sql`random()`)
+    .limit(QUESTIONS_PER_GAME);
+
+  res.json(rows);
+});
+
+questionsRouter.post("/text-answer/check", async (req, res) => {
+  const { questionId, answer } = (req.body ?? {}) as Record<string, unknown>;
+  if (!Number.isInteger(questionId) || typeof answer !== "string") {
+    res.status(400).json({ error: "Telo zahteve mora vsebovati questionId in answer" });
+    return;
+  }
+
+  const [question] = await db
+    .select({ answer: textAnswerQuestions.answer })
+    .from(textAnswerQuestions)
+    .where(eq(textAnswerQuestions.id, questionId as number));
+
+  if (!question) {
+    res.status(404).json({ error: `Vprašanje ${questionId} ne obstaja` });
+    return;
+  }
+
+  res.json({ isCorrect: isAcceptedCountryName(answer, [question.answer]), correctAnswer: question.answer });
 });
