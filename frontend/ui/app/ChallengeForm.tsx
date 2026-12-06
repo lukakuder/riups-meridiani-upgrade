@@ -1,14 +1,15 @@
 'use client';
 
 import { requestJson } from '@/api/api';
-import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { getChallenge, saveChallenge, type Challenge, type ChallengeQuestionType } from '@/api/challengesService';
+import { useCallback, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { WorldMap, type WorldMapClickEvent, type WorldMapRefHandle } from '@meridiani/components';
-import type { Marker } from 'maplibre-gl';
+import { LngLat as MapLngLat, type Marker } from 'maplibre-gl';
 import { useGeoLayer } from '@/stores/geoJsonDataStore';
 import styles from './ChallengeForm.module.css';
 import { gameText } from './gameText';
 
-type QuestionType = 'map_click' | 'choice' | 'text';
+type QuestionType = ChallengeQuestionType;
 
 const isQuestionType = (value: string): value is QuestionType =>
   value === 'map_click' || value === 'choice' || value === 'text';
@@ -16,6 +17,11 @@ const isQuestionType = (value: string): value is QuestionType =>
 type GeoObject = { id: string; name: string };
 type MapSelection = { questionId: number; purpose: 'target' | 'context' };
 type Coordinates = { lng: number; lat: number };
+
+type ChallengeFormProps = {
+  challengeId?: string;
+  onSaved?: () => void;
+};
 
 const isGeoObject = (value: unknown): value is GeoObject =>
   typeof value === 'object' &&
@@ -59,6 +65,7 @@ type QuestionDraft = {
   lng: string;
   mapContextGeoObjectId: string | null;
   mapContextName: string;
+  targetGeoObjectId: string | null;
   contextSearch: string;
   contextResults: GeoObject[];
   contextLoading: boolean;
@@ -78,13 +85,14 @@ const createQuestion = (id: number): QuestionDraft => ({
   lng: '',
   mapContextGeoObjectId: null,
   mapContextName: '',
+  targetGeoObjectId: null,
   contextSearch: '',
   contextResults: [],
   contextLoading: false,
   contextError: null,
 });
 
-function ChallengeForm() {
+function ChallengeForm({ challengeId, onSaved }: ChallengeFormProps) {
   const id = useId();
   const nextQuestionId = useRef(1);
   const mapRef = useRef<WorldMapRefHandle>(null);
@@ -95,6 +103,8 @@ function ChallengeForm() {
   const [description, setDescription] = useState('');
   const [questions, setQuestions] = useState<QuestionDraft[]>([createQuestion(0)]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(Boolean(challengeId));
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mapSelection, setMapSelection] = useState<MapSelection | null>(null);
@@ -102,6 +112,59 @@ function ChallengeForm() {
   const [pickedContext, setPickedContext] = useState<GeoObject | null>(null);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const [isResolvingContext, setIsResolvingContext] = useState(false);
+
+  const loadDraft = useCallback((challenge: Challenge) => {
+    setTitle(challenge.title);
+    setDescription(challenge.description);
+    setQuestions(
+      challenge.questions.map((question, index) => {
+        const draft = createQuestion(index);
+        const correctOption = question.options.findIndex((option) => option.isCorrect);
+        return {
+          ...draft,
+          type: question.type,
+          prompt: question.prompt,
+          hint: question.hint,
+          fact: question.fact,
+          options:
+            question.options.length > 0
+              ? question.options.map((option) => option.value)
+              : ['', ''],
+          correctOption: correctOption >= 0 ? correctOption : 0,
+          acceptedAnswers:
+            question.acceptedAnswers.length > 0 ? question.acceptedAnswers : [''],
+          lat: question.target ? String(question.target.lat) : '',
+          lng: question.target ? String(question.target.lng) : '',
+          mapContextGeoObjectId: question.mapContextGeoObjectId,
+          mapContextName: question.mapContextName ?? question.mapContextGeoObjectId ?? '',
+          targetGeoObjectId: question.targetGeoObjectId,
+        };
+      }),
+    );
+    nextQuestionId.current = challenge.questions.length;
+  }, []);
+
+  useEffect(() => {
+    if (!challengeId) return;
+    let active = true;
+    getChallenge(challengeId)
+      .then((challenge) => {
+        if (active) {
+          loadDraft(challenge);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLoadError(error instanceof Error ? error.message : gameText.errors.unknown);
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [challengeId, loadDraft]);
 
   const updateQuestion = (questionId: number, update: (question: QuestionDraft) => QuestionDraft) => {
     setQuestions((current) =>
@@ -138,7 +201,7 @@ function ChallengeForm() {
     if (selectedMarker.current) {
       mapRef.current?.remove(selectedMarker.current);
     }
-    selectedMarker.current = mapRef.current?.addMarker(coordinates) ?? null;
+    selectedMarker.current = mapRef.current?.addMarker(new MapLngLat(coordinates.lng, coordinates.lat)) ?? null;
   };
 
   const selectMapLocation = async (data: WorldMapClickEvent) => {
@@ -182,6 +245,7 @@ function ChallengeForm() {
         ...question,
         lat: String(pickedCoordinates.lat),
         lng: String(pickedCoordinates.lng),
+        targetGeoObjectId: null,
       }));
     } else if (mapSelection.purpose === 'context' && pickedContext) {
       updateQuestion(mapSelection.questionId, (question) => ({
@@ -264,7 +328,7 @@ function ChallengeForm() {
         return {
           ...common,
           type: question.type,
-          targetGeoObjectId: null,
+          targetGeoObjectId: question.targetGeoObjectId,
           target: { lng: Number(question.lng), lat: Number(question.lat) },
         };
       }
@@ -288,18 +352,26 @@ function ChallengeForm() {
     });
 
     try {
-      await requestJson('/challenges', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), description: description.trim(), questions: challengeQuestions }),
-      });
+      await saveChallenge(
+        { title: title.trim(), description: description.trim(), questions: challengeQuestions },
+        challengeId,
+      );
       setSaved(true);
+      onSaved?.();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : gameText.errors.unknown);
     } finally {
       setIsSaving(false);
     }
   };
+
+  if (isLoading) {
+    return <p className={styles.helper} role="status">{gameText.challengeCreator.loading}</p>;
+  }
+
+  if (loadError) {
+    return <p className={styles.error} role="alert">{gameText.challengeCreator.loadError(loadError)}</p>;
+  }
 
   if (mapSelection) {
     const isTargetSelection = mapSelection.purpose === 'target';
@@ -798,7 +870,11 @@ function ChallengeForm() {
           className={styles.submit}
           disabled={isSaving || questions.some((question) => question.contextLoading)}
         >
-          {isSaving ? gameText.challengeCreator.saving : gameText.challengeCreator.submit}
+          {isSaving
+            ? gameText.challengeCreator.saving
+            : challengeId
+              ? gameText.challengeCreator.update
+              : gameText.challengeCreator.submit}
           {!isSaving && <span aria-hidden="true">→</span>}
         </button>
       </div>
