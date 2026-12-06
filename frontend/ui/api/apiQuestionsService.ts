@@ -5,7 +5,7 @@ import type {
   LngLat,
   Question,
   QuestionAnswerFeedback,
-  QuestionType,
+  ChallengeGameType,
 } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -91,7 +91,7 @@ export const getChallengeQuestions = async (type: string, regions: string[]): Pr
   return data;
 };
 
-export const getQuestionsForType = async (type: QuestionType): Promise<Question[]> => {
+export const getQuestionsForType = async (type: ChallengeGameType): Promise<Question[]> => {
   const query = new URLSearchParams({ type });
   const data = await requestJson(`/questions?${query}`);
 

@@ -1,1 +1,0 @@
-ALTER TABLE "presets" ADD COLUMN "icon" text DEFAULT '🗺️' NOT NULL;

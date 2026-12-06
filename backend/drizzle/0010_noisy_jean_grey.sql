@@ -8,7 +8,9 @@ CREATE TABLE "presets" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
 	"description" text NOT NULL,
-	"shown_by_default" boolean DEFAULT false NOT NULL
+	"shown_by_default" boolean DEFAULT false NOT NULL,
+	"kinds" text[] DEFAULT '{map}'::text[] NOT NULL,
+	"icon" text DEFAULT '🗺️' NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "preset_categories" ADD CONSTRAINT "preset_categories_preset_id_presets_id_fk" FOREIGN KEY ("preset_id") REFERENCES "public"."presets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

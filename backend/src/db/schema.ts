@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -12,7 +13,6 @@ import {
   uniqueIndex,
   uuid,
   varchar,
-  boolean,
 } from "drizzle-orm/pg-core";
 import type { Geometry } from "geojson";
 
@@ -35,6 +35,18 @@ export const users = pgTable(
     uniqueIndex("users_email_lower_idx").on(sql`lower(${t.email})`),
     uniqueIndex("users_username_lower_idx").on(sql`lower(${t.username})`),
   ],
+);
+
+export const follows = pgTable(
+  "follows",
+  {
+    // kdo sledi
+    followerId: uuid("follower_id").notNull().references(() => users.id, {onDelete: "cascade"}),
+    //komu sledi
+    followedId: uuid("followed_id").notNull().references(() => users.id, {onDelete: "cascade"}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followedId] })],
 );
 
 export const questionCategory = pgEnum("question_category", [
@@ -156,6 +168,7 @@ export const textAnswerQuestions = pgTable("text_answer_questions", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "cascade" }),
 });
 
+
 export const presetCategories = pgTable(
   "preset_categories",
   {
@@ -184,6 +197,87 @@ export const presets = pgTable("presets", {
 export const QUESTION_KINDS = ["map", "choice", "text", "name"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
+export const challengeQuestionType = pgEnum("challenge_question_type", ["map_click", "choice", "text"]);
+
+export const challenges = pgTable(
+  "challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 120 }).notNull(),
+    description: text("description").notNull().default(""),
+    isPublic: boolean("is_public").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("challenges_owner_updated_idx").on(t.ownerId, t.updatedAt)],
+);
+
+export const challengeQuestions = pgTable(
+  "challenge_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    type: challengeQuestionType("type").notNull(),
+    prompt: text("prompt").notNull(),
+    hint: text("hint").notNull().default(""),
+    fact: text("fact").notNull().default(""),
+    mapContextGeoObjectId: text("map_context_geo_object_id").references(() => geoObjects.id, {
+      onDelete: "set null",
+    }),
+    targetGeoObjectId: text("target_geo_object_id").references(() => geoObjects.id, {
+      onDelete: "set null",
+    }),
+    targetLng: doublePrecision("target_lng"),
+    targetLat: doublePrecision("target_lat"),
+  },
+  (t) => [
+    uniqueIndex("challenge_questions_challenge_position_idx").on(t.challengeId, t.position),
+    index("challenge_questions_challenge_idx").on(t.challengeId),
+  ],
+);
+
+export const challengeQuestionOptions = pgTable(
+  "challenge_question_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => challengeQuestions.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    value: text("value").notNull(),
+    isCorrect: boolean("is_correct").notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex("challenge_question_options_question_position_idx").on(t.questionId, t.position),
+    index("challenge_question_options_question_idx").on(t.questionId),
+  ],
+);
+
+export const challengeQuestionAcceptedAnswers = pgTable(
+  "challenge_question_accepted_answers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => challengeQuestions.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    value: text("value").notNull(),
+  },
+  (t) => [
+    uniqueIndex("challenge_question_answers_question_position_idx").on(t.questionId, t.position),
+    index("challenge_question_answers_question_idx").on(t.questionId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Question = typeof questions.$inferSelect;
@@ -194,3 +288,6 @@ export type NewMultipleChoiceQuestion = typeof multipleChoiceQuestions.$inferIns
 export type NewTextAnswerQuestion = typeof textAnswerQuestions.$inferInsert;
 export type NewPreset = typeof presets.$inferInsert;
 export type NewPresetCategory = typeof presetCategories.$inferInsert;
+export type NewChallenge = typeof challenges.$inferInsert;
+export type NewChallengeQuestion = typeof challengeQuestions.$inferInsert;
+

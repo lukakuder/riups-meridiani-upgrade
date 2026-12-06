@@ -1,1 +1,0 @@
-ALTER TABLE "presets" ADD COLUMN "kinds" text[] DEFAULT '{map}'::text[] NOT NULL;

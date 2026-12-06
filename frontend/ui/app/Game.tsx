@@ -43,8 +43,8 @@ import {
 import { getPresets } from '@/api/presets';
 import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/services/questionsService';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
-import { GAME_MODES, type GameMode, type GamePhase, type QuestionResult, useGame } from './useGame';
-import { useAuth } from './useAuth'; 
+import { GAME_MODES, type GamePhase, type QuestionResult, useGame } from './useGame';
+import { useAuth } from './useAuth';
 import AccountControls from './AccountControls';
 import AppLoadingSpinner from './AppLoadingSpinner';
 import AuthDialog from './AuthDialog';
@@ -54,8 +54,17 @@ import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
-import { getChallengeQuestions, getPresetQuestions, checkChallengeAnswer, checkNameAnswer, skipNameQuestion } from '@/api/apiQuestionsService';
-import { type Question, type Preset, type LngLat } from '@/api/types';
+import {
+  checkChallengeAnswer,
+  checkNameAnswer,
+  getChallengeQuestions,
+  getPresetQuestions,
+  skipNameQuestion,
+} from '@/api/apiQuestionsService';
+import type { GameMode, LngLat, Preset, Question } from '@/api/types';
+import type { ChallengeSummary } from '@/api/challengesService';
+import ChallengePlayer from './ChallengePlayer';
+import FollowingPanel from './FollowingPanel';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
 import {
@@ -92,7 +101,6 @@ const displayForType = (typeId?: string): WorldMapDisplay =>
   typeId === 'country' ? { city: true } : DEFAULT_DISPLAY;
 
 const MAX_CARDS = 6;
-const COUNTRY_GUESS_MODES = GAME_MODES.filter((mode) => mode.kind === 'countryGuess');
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : gameText.errors.unknown);
 
@@ -114,6 +122,7 @@ function Game() {
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [playingChallenge, setPlayingChallenge] = useState<ChallengeSummary | null>(null);
 
   const [isCustomChallengeOpen, setIsCustomChallengeOpen] = useState(false);
 
@@ -261,9 +270,15 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
     dispatch({ type: 'loading', modeId: mode.id });
     try {
       const countryGuessGame = mode.kind === 'countryGuess' ? await createCountryGuessGame() : null;
+      const questionLoader = loadQuestions ?? (() => {
+        if (!mode.preset) {
+          throw new Error('Igralni način nima določene kategorije vprašanj.');
+        }
+        return getQuestionsForType(mode.preset.category);
+      });
       const questions = mode.kind === 'countryGuess'
         ? (countryGuessGame?.questions ?? [])
-        : await (loadQuestions ?? (() => getQuestionsForType(mode.type)))();
+        : await questionLoader();
       if (requestId !== modeRequestId.current) return;
       if (questions.length === 0) {
         dispatch({ type: 'error', message: gameText.errors.noQuestions });
@@ -282,21 +297,6 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
         dispatch({ type: 'loading', modeId: null });
       }
     }
-  };
-
-  const startPredeterminedQuiz = async (mode: GameMode) => {
-    if (game.loadingModeId !== null) return;
-
-    const loader =
-      mode.kind === "map" && mode.preset
-        ? () =>
-            getChallengeQuestions(
-              CHALLENGE_TYPE_CATEGORIES[mode.preset!.category],
-              mode.preset!.regions,
-            )
-        : undefined;
-
-    await selectMode(mode, loader);
   };
 
 
@@ -324,10 +324,10 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
 
   const answerQuizMapQuestion = async () => {
     if (quizQuestion?.kind !== 'map' || !quizCoordinates) return;
-
-    const result = await checkQuestionAnswer({ questionId: quizQuestion.id, answer: quizCoordinates });
-
+    if (!quizQuestion.geoObjectId) return;
+    const result = await checkChallengeAnswer({ geoObjectId: quizQuestion.geoObjectId, answer: quizCoordinates });
     const correctLocation = new MapLngLat(result.correctAnswer.lng, result.correctAnswer.lat);
+
     if (selectedMarker.current) {
       mapRef.current?.addDottedLine(selectedMarker.current.getLngLat(), correctLocation);
     }
@@ -704,7 +704,7 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
     setLoadingPresetId(null);
   };
 
-  const extraCards = 1 + (presetSearch ? 0 : COUNTRY_GUESS_MODES.length);
+  const extraCards = 1;
   const visiblePresets = presets.slice(0, Math.max(MAX_CARDS - extraCards, 0));
 
   return (
@@ -792,7 +792,7 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
               setQuizMapFeedback(undefined);
               setQuizResult(undefined);
               setQuizIndex(0);
-              setQuizQuestions(await getQuizQuestions(QuestionType.CAPITALS));
+              setQuizQuestions(await getQuizQuestions('capitals'));
             }}
           />
           <AccountControls
@@ -800,6 +800,7 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
             onLogin={() => setIsAuthOpen(true)}
             onLogout={auth.logout}
             onUpdateProfile={auth.updateProfile}
+            onPlayChallenge={setPlayingChallenge}
           />
         </FloatingPanel>
       )}
@@ -867,16 +868,7 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
         </>
       )}
       {(!game.activeMode || (isQuizComplete && !isCountryGuess)) && (
-        <Leaderboards
-          entries={leaderboards}
-          currentPlayerName={currentPlayer}
-          content={LEADERBOARD_CONTENT}
-          tabs={LEADERBOARD_TABS}
-          activeTabId={String(leaderboardModeId)}
-          onTabChange={selectLeaderboardMode}
-          isLoading={isLoadingLeaderboards}
-          loadingLabel={<AppLoadingSpinner label={gameText.leaderboard.loadingState} />}
-        />
+        <FollowingPanel user={auth.user} onPlayChallenge={setPlayingChallenge} />
       )}
       {quizQuestion?.kind === 'choice' && (
         <FloatingPanel position="center" mobilePosition="bottom-center" priority="high">
@@ -953,6 +945,7 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
                 <span className={styles.cardIcon}>{preset.icon}</span>
                 <span className={styles.cardTitle}>{preset.name}</span>
                 <span className={styles.cardDescription}>{preset.description}</span>
+
                 <span className={styles.cardAction}>
                   {loadingPresetId === preset.id ? gameText.modes.loadingAction : gameText.modes.startAction}
                   {loadingPresetId !== preset.id && <span> {gameText.modes.actionArrow}</span>}
@@ -1045,9 +1038,16 @@ const showPreviousResult = isCountryGuess || game.questions[game.questionIndex -
           </FloatingPanel>
         </Modal>
       )}
-      
+
       {isAuthOpen && (
         <AuthDialog onClose={() => setIsAuthOpen(false)} onLogin={auth.login} onRegister={auth.register} />
+      )}
+      {playingChallenge && (
+        <ChallengePlayer
+          challengeId={playingChallenge.id}
+          title={playingChallenge.title}
+          onExit={() => setPlayingChallenge(null)}
+        />
       )}
       <footer className={styles.projectFooter}>
         <strong>{gameText.footer.name}</strong>
