@@ -16,7 +16,6 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Position } from 'geojson';
 import { COUNTRY_FILL_COLOR, getCountryColor, COUNTRY_OUTLINE_COLOR, ANSWER_SHAPE_COLOR } from './CountryColors';
 
-const BETWEEN_QUESTIONS_ZOOM = 3;
 const INITIAL_VIEW = {
   center: [4, 52.5] as [number, number],
   zoom: 3.6,
@@ -445,11 +444,9 @@ const WorldMap = ({ ref, ...props }: WorldMapProps) => {
           map.setFilter('highlight-line', NOTHING_FILTER);
         }
 
-        map?.easeTo(
-          keepView
-            ? { zoom: BETWEEN_QUESTIONS_ZOOM, duration: 650 }
-            : { center: INITIAL_VIEW.center, zoom: INITIAL_VIEW.zoom, duration: 650 },
-        );
+        if (!keepView) {
+          map?.easeTo({ center: INITIAL_VIEW.center, zoom: INITIAL_VIEW.zoom, duration: 650 });
+        }
       },
       showAnswerLocation: (lngLat: LngLat) => {
         const map = mapInstance.current;

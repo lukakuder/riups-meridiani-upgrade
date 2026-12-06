@@ -91,8 +91,8 @@ type ChallengeGameType = 'cities' | 'rivers' | 'lakes' | 'capitals' | 'countries
 
 const CHALLENGE_GAME_TYPES: Record<ChallengeRegion | 'continents', readonly ChallengeGameType[]> = {
   slovenia: ['cities'],
-  world: ['capitals', 'countries'],
-  continents: ['capitals', 'countries'],
+  world: ['capitals', 'countries', 'cities'],
+  continents: ['capitals', 'countries', 'cities'],
 };
 
 const CHALLENGE_TYPE_CATEGORIES: Record<ChallengeGameType, string> = {
