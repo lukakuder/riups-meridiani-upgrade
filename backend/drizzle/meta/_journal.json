@@ -64,6 +64,13 @@
       "when": 1796485288828,
       "tag": "0008_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796584139567,
+      "tag": "0009_challenge_visibility",
+      "breakpoints": true
     }
   ]
 }

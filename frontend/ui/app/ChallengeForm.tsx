@@ -101,6 +101,7 @@ function ChallengeForm({ challengeId, onSaved }: ChallengeFormProps) {
   const { data: geojson, status: mapStatus, error: mapLoadError } = useGeoLayer('countries');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [questions, setQuestions] = useState<QuestionDraft[]>([createQuestion(0)]);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(Boolean(challengeId));
@@ -116,6 +117,7 @@ function ChallengeForm({ challengeId, onSaved }: ChallengeFormProps) {
   const loadDraft = useCallback((challenge: Challenge) => {
     setTitle(challenge.title);
     setDescription(challenge.description);
+    setIsPublic(challenge.isPublic);
     setQuestions(
       challenge.questions.map((question, index) => {
         const draft = createQuestion(index);
@@ -306,6 +308,7 @@ function ChallengeForm({ challengeId, onSaved }: ChallengeFormProps) {
   const resetForm = () => {
     setTitle('');
     setDescription('');
+    setIsPublic(false);
     setQuestions([createQuestion(nextQuestionId.current++)]);
     setSaved(false);
     setError(null);
@@ -353,7 +356,7 @@ function ChallengeForm({ challengeId, onSaved }: ChallengeFormProps) {
 
     try {
       await saveChallenge(
-        { title: title.trim(), description: description.trim(), questions: challengeQuestions },
+        { title: title.trim(), description: description.trim(), isPublic, questions: challengeQuestions },
         challengeId,
       );
       setSaved(true);
@@ -500,6 +503,29 @@ function ChallengeForm({ challengeId, onSaved }: ChallengeFormProps) {
               onChange={(event) => setDescription(event.target.value)}
               placeholder={gameText.challengeCreator.descriptionPlaceholder}
             />
+          </div>
+          <div className={styles.visibilityField}>
+            <div>
+              <p className={styles.visibilityTitle}>{gameText.challengeCreator.visibilityLabel}</p>
+              <p className={styles.helper}>
+                {isPublic
+                  ? gameText.challengeCreator.publicDescription
+                  : gameText.challengeCreator.privateDescription}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isPublic}
+              aria-label={gameText.challengeCreator.visibilityLabel}
+              className={`${styles.visibility} ${isPublic ? styles.visibilityPublic : ''}`}
+              onClick={() => setIsPublic((current) => !current)}
+            >
+              <span className={styles.switchTrack} aria-hidden="true">
+                <span className={styles.switchThumb} />
+              </span>
+              {isPublic ? gameText.challengeList.public : gameText.challengeList.private}
+            </button>
           </div>
         </div>
       </section>

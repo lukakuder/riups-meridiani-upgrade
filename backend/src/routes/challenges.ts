@@ -1,4 +1,4 @@
-import { and, count, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Router } from "express";
 import type { Geometry, Point } from "geojson";
 import { isAcceptedCountryName } from "../countryGuess.js";
@@ -9,6 +9,7 @@ import {
   challengeQuestionOptions,
   challengeQuestions,
   challenges,
+  follows,
   geoObjectCategories,
   geoObjects,
 } from "../db/schema.js";
@@ -52,6 +53,7 @@ type ChallengeQuestionInput = MapClickInput | ChoiceInput | TextInput;
 type ChallengeInput = {
   title: string;
   description: string;
+  isPublic: boolean;
   questions: ChallengeQuestionInput[];
 };
 
@@ -176,6 +178,9 @@ const parseChallenge = (value: unknown): { challenge?: ChallengeInput; error?: s
   if (title.error) return { error: title.error };
   const description = parseText(value.description ?? "", "Opis", 5000);
   if (description.error) return { error: description.error };
+  if (value.isPublic !== undefined && typeof value.isPublic !== "boolean") {
+    return { error: "Vidnost mora biti javna ali zasebna" };
+  }
   if (!Array.isArray(value.questions) || value.questions.length < 1 || value.questions.length > MAX_QUESTIONS) {
     return { error: `Izziv mora imeti od 1 do ${MAX_QUESTIONS} vprašanj` };
   }
@@ -185,7 +190,14 @@ const parseChallenge = (value: unknown): { challenge?: ChallengeInput; error?: s
     if (parsed.error) return parsed;
     questions.push(parsed.question!);
   }
-  return { challenge: { title: title.value, description: description.value, questions } };
+  return {
+    challenge: {
+      title: title.value,
+      description: description.value,
+      isPublic: value.isPublic === true,
+      questions,
+    },
+  };
 };
 
 const validateGeoObjectReferences = async (questions: ChallengeQuestionInput[]) => {
@@ -316,11 +328,23 @@ const loadChallenge = async (challengeId: string, ownerId: string) => {
   };
 };
 
-const getOwnedChallenge = async (challengeId: string, ownerId: string) => {
+const getAccessibleChallenge = async (challengeId: string, userId: string) => {
   const [challenge] = await db
     .select({ id: challenges.id })
     .from(challenges)
-    .where(sql`${challenges.id} = ${challengeId} and ${challenges.ownerId} = ${ownerId}`);
+    .leftJoin(
+      follows,
+      and(eq(follows.followedId, challenges.ownerId), eq(follows.followerId, userId)),
+    )
+    .where(
+      and(
+        eq(challenges.id, challengeId),
+        or(
+          eq(challenges.ownerId, userId),
+          and(eq(challenges.isPublic, true), eq(follows.followerId, userId)),
+        ),
+      ),
+    );
   return challenge;
 };
 
@@ -442,6 +466,7 @@ challengesRouter.get("/mine", async (_req, res) => {
       id: challenges.id,
       title: challenges.title,
       description: challenges.description,
+      isPublic: challenges.isPublic,
       createdAt: challenges.createdAt,
       updatedAt: challenges.updatedAt,
       questionCount: count(challengeQuestions.id),
@@ -474,6 +499,7 @@ challengesRouter.post("/", async (req, res) => {
         ownerId: res.locals.userId,
         title: challengeInput.title,
         description: challengeInput.description,
+        isPublic: challengeInput.isPublic,
       })
       .returning({ id: challenges.id });
     await insertQuestions(tx, created.id, challengeInput.questions);
@@ -488,7 +514,7 @@ challengesRouter.get("/:challengeId/play", async (req, res) => {
     res.status(404).json({ error: "Izziv ne obstaja" });
     return;
   }
-  const challenge = await getOwnedChallenge(challengeId, res.locals.userId);
+  const challenge = await getAccessibleChallenge(challengeId, res.locals.userId);
   if (!challenge) {
     res.status(404).json({ error: "Izziv ne obstaja" });
     return;
@@ -542,7 +568,7 @@ challengesRouter.post("/:challengeId/questions/:questionId/answer", async (req, 
     res.status(404).json({ error: "Vprašanje ne obstaja" });
     return;
   }
-  const challenge = await getOwnedChallenge(challengeId, res.locals.userId);
+  const challenge = await getAccessibleChallenge(challengeId, res.locals.userId);
   if (!challenge) {
     res.status(404).json({ error: "Vprašanje ne obstaja" });
     return;
@@ -626,6 +652,28 @@ challengesRouter.get("/:challengeId", async (req, res) => {
   res.json(challenge);
 });
 
+challengesRouter.patch("/:challengeId/visibility", async (req, res) => {
+  const challengeId = readRouteId(req.params.challengeId);
+  if (!challengeId) {
+    res.status(404).json({ error: "Izziv ne obstaja" });
+    return;
+  }
+  if (!isRecord(req.body) || typeof req.body.isPublic !== "boolean") {
+    res.status(400).json({ error: "Vidnost mora biti javna ali zasebna" });
+    return;
+  }
+  const [updated] = await db
+    .update(challenges)
+    .set({ isPublic: req.body.isPublic, updatedAt: new Date() })
+    .where(and(eq(challenges.id, challengeId), eq(challenges.ownerId, res.locals.userId)))
+    .returning({ id: challenges.id });
+  if (!updated) {
+    res.status(404).json({ error: "Izziv ne obstaja" });
+    return;
+  }
+  res.json({ isPublic: req.body.isPublic });
+});
+
 challengesRouter.patch("/:challengeId", async (req, res) => {
   const challengeId = readRouteId(req.params.challengeId);
   if (!challengeId) {
@@ -650,6 +698,7 @@ challengesRouter.patch("/:challengeId", async (req, res) => {
       .set({
         title: challengeInput.title,
         description: challengeInput.description,
+        isPublic: challengeInput.isPublic,
         updatedAt: new Date(),
       })
       .where(sql`${challenges.id} = ${challengeId} and ${challenges.ownerId} = ${res.locals.userId}`)

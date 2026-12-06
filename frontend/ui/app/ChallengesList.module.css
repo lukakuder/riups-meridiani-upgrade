@@ -115,6 +115,66 @@
   gap: 0.4rem;
 }
 
+.visibility {
+  display: inline-flex;
+  width: 9rem;
+  min-height: 2.45rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.visibility:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.visibilityPublic {
+  border-color: #b7dfc4;
+  background: #f0faf3;
+  color: #286d43;
+}
+
+.switchTrack {
+  display: inline-flex;
+  width: 1.8rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0.1rem;
+  border-radius: 999px;
+  background: #b9c1d1;
+  transition: background-color 140ms;
+}
+
+.visibilityPublic .switchTrack {
+  background: #48a66a;
+}
+
+.switchThumb {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(20 37 74 / 25%);
+  transition: transform 140ms;
+}
+
+.visibilityPublic .switchThumb {
+  transform: translateX(0.8rem);
+}
+
 .secondary:hover {
   border-color: #b6c8f2;
   background: #eff4ff;
@@ -191,7 +251,8 @@
 .create:focus-visible,
 .play:focus-visible,
 .secondary:focus-visible,
-.delete:focus-visible {
+.delete:focus-visible,
+.visibility:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }

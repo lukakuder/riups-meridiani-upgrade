@@ -7,6 +7,7 @@ export type ChallengeSummary = {
   id: string;
   title: string;
   description: string;
+  isPublic: boolean;
   createdAt: string;
   updatedAt: string;
   questionCount: number;
@@ -31,6 +32,7 @@ export type Challenge = {
   id: string;
   title: string;
   description: string;
+  isPublic: boolean;
   questions: ChallengeQuestion[];
 };
 
@@ -87,6 +89,7 @@ const parseChallengeSummary = (value: unknown): ChallengeSummary => {
     !isString(value.id) ||
     !isString(value.title) ||
     !isString(value.description) ||
+    typeof value.isPublic !== 'boolean' ||
     !isString(value.createdAt) ||
     !isString(value.updatedAt) ||
     typeof value.questionCount !== 'number'
@@ -139,6 +142,7 @@ export const getChallenge = async (challengeId: string): Promise<Challenge> => {
     !isString(data.id) ||
     !isString(data.title) ||
     !isString(data.description) ||
+    typeof data.isPublic !== 'boolean' ||
     !Array.isArray(data.questions)
   ) {
     throw new TypeError('Invalid challenge returned by the API');
@@ -183,7 +187,7 @@ export const getChallengeForPlay = async (challengeId: string): Promise<Challeng
 };
 
 export const saveChallenge = async (
-  challenge: { title: string; description: string; questions: unknown[] },
+  challenge: { title: string; description: string; isPublic: boolean; questions: unknown[] },
   challengeId?: string,
 ): Promise<void> => {
   await requestJson(
@@ -194,6 +198,17 @@ export const saveChallenge = async (
       body: JSON.stringify(challenge),
     },
   );
+};
+
+export const updateChallengeVisibility = async (
+  challengeId: string,
+  isPublic: boolean,
+): Promise<void> => {
+  await requestJson(`/challenges/${encodeURIComponent(challengeId)}/visibility`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isPublic }),
+  });
 };
 
 export const deleteChallenge = async (challengeId: string): Promise<void> => {
