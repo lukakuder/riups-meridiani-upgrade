@@ -8,6 +8,8 @@ import {
   questions as questionsTable,
   multipleChoiceQuestions as multipleChoiceQuestionsTable,
   textAnswerQuestions as textAnswerQuestionsTable,
+  presets as presetsTable,
+  presetCategories as presetCategoriesTable,
 } from "./schema.js";
 import { categories } from "./data/categories.js";
 import { seedGeoObjects } from "./data/geoObjects.js";
@@ -15,6 +17,7 @@ import { seedGuessCountries } from "./data/seedGuessCountries.js";
 import { seedQuestions } from "./data/questions.js";
 import { seedMultipleChoiceQuestions } from "./data/multipleChoiceQuestions.js";
 import { seedTextAnswerQuestions } from "./data/textAnswerQuestions.js";
+import { seedPresets, seedPresetCategories } from "./data/presets.js";
 
 // Ob ponovnem zagonu obstoječa vprašanja posodobi in odstrani tista, ki jih ni več v seznamu
 try {
@@ -143,6 +146,27 @@ try {
           answer: sql`excluded.answer`,
         },
       });
+    await tx.delete(presetCategoriesTable)
+    await tx.delete(presetsTable).where(
+      notInArray(
+        presetsTable.id,
+        seedPresets.map(({ id }) => id),
+      ),
+    );
+    await tx
+      .insert(presetsTable)
+      .values(seedPresets)
+      .onConflictDoUpdate({
+        target: presetsTable.id,
+        set: {
+          name: sql`excluded.name`,
+          description: sql`excluded.description`,
+          shownByDefault: sql`excluded.shown_by_default`,
+        },
+      });
+    await tx
+      .insert(presetCategoriesTable)
+      .values(seedPresetCategories)
   });
     
 

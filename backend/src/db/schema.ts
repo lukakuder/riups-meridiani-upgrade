@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
   varchar,
+  boolean,
 } from "drizzle-orm/pg-core";
 import type { Geometry } from "geojson";
 
@@ -155,6 +156,29 @@ export const textAnswerQuestions = pgTable("text_answer_questions", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "cascade" }),
 });
 
+export const presetCategories = pgTable(
+  "preset_categories",
+  {
+    presetId: text("preset_id")
+      .notNull()
+      .references(() => presets.id, { onDelete: "cascade" }),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.presetId, t.categoryId] }),
+    index("preset_categories_category_idx").on(t.categoryId),
+  ],
+);
+
+export const presets = pgTable("presets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  shownByDefault: boolean("shown_by_default").notNull().default(false),
+});
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Question = typeof questions.$inferSelect;
@@ -163,3 +187,5 @@ export type NewGuessCountry = typeof guessCountries.$inferInsert;
 export type NewGeoObject = typeof geoObjects.$inferInsert;
 export type NewMultipleChoiceQuestion = typeof multipleChoiceQuestions.$inferInsert;
 export type NewTextAnswerQuestion = typeof textAnswerQuestions.$inferInsert;
+export type NewPreset = typeof presets.$inferInsert;
+export type NewPresetCategory = typeof presetCategories.$inferInsert;
