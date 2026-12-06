@@ -4,7 +4,7 @@ import { Router } from "express";
 export const geojsonRouter = Router();
 
 const layers: Record<string, string> = {
-  countries: readFileSync(new URL("../db/data/geojson/world-countries.geo.json", import.meta.url), "utf8"),
+  countries: readFileSync(new URL("../db/seeding/data/world-countries.geo.json", import.meta.url), "utf8"),
 };
 
 geojsonRouter.get("/:layer", (req, res) => {

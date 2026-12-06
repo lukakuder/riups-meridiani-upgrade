@@ -1,4 +1,4 @@
-import { and, isNull, notInArray, sql } from "drizzle-orm";
+import { and, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { db, pool } from "./index.js";
 import {
   categories as categoriesTable,
@@ -9,12 +9,11 @@ import {
   multipleChoiceQuestions as multipleChoiceQuestionsTable,
   textAnswerQuestions as textAnswerQuestionsTable,
 } from "./schema.js";
-import { categories } from "./data/categories.js";
-import { seedGeoObjects } from "./data/geoObjects.js";
-import { seedGuessCountries } from "./data/seedGuessCountries.js";
-import { seedQuestions } from "./data/questions.js";
-import { seedMultipleChoiceQuestions } from "./data/multipleChoiceQuestions.js";
-import { seedTextAnswerQuestions } from "./data/textAnswerQuestions.js";
+import { categories } from "./seeding/categories.js";
+import { seedGeoObjects } from "./seeding/geoObjects.js";
+import { seedGuessCountries } from "./seeding/seedGuessCountries.js";
+import { seedMultipleChoiceQuestions } from "./seeding/multipleChoiceQuestions.js";
+import { seedTextAnswerQuestions } from "./seeding/textAnswerQuestions.js";
 
 // Ob ponovnem zagonu obstoječa vprašanja posodobi in odstrani tista, ki jih ni več v seznamu
 try {
@@ -35,31 +34,21 @@ try {
         set: { name: sql`excluded.name`, geometry: sql`excluded.geometry` },
       });
 
-    await tx.delete(questionsTable).where(
-      notInArray(
-        questionsTable.id,
-        seedQuestions.map(({ id }) => id),
-      ),
-    );
+    // Obstoječa vprašanja lahko še kažejo na objekte, ki jih nova zbirka odstrani.
     await tx
-      .insert(questionsTable)
-      .values(seedQuestions)
-      .onConflictDoUpdate({
-        target: questionsTable.id,
-        set: {
-          category: sql`excluded.category`,
-          prompt: sql`excluded.prompt`,
-          hint: sql`excluded.hint`,
-          fact: sql`excluded.fact`,
-          answer: sql`excluded.answer`,
-          lng: sql`excluded.lng`,
-          lat: sql`excluded.lat`,
-          country: sql`excluded.country`,
-          geoObjectId: sql`excluded.geo_object_id`,
-        },
-      });
+      .update(questionsTable)
+      .set({ geoObjectId: null })
+      .where(
+        and(
+          isNotNull(questionsTable.geoObjectId),
+          notInArray(
+            questionsTable.geoObjectId,
+            seedGeoObjects.map(({ id }) => id),
+          ),
+        ),
+      );
 
-    // Šele zdaj, ko nanje ne kaže nobeno vprašanje več, odstrani odvečne objekte in kategorije
+    // Odstrani odvečne objekte in kategorije šele po čiščenju njihovih vprašalnih povezav
     await tx.delete(geoObjectsTable).where(
       notInArray(
         geoObjectsTable.id,
@@ -72,6 +61,7 @@ try {
         categories.map(({ id }) => id),
       ),
     );
+
     // Povezave vsakič zapiše na novo, da se ujemajo s seznamom
     await tx.delete(geoObjectCategoriesTable);
     await tx

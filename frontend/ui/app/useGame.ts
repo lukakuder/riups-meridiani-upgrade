@@ -1,55 +1,48 @@
 import { useReducer } from "react";
 import type { QuestionFeedback } from "@meridiani/components";
 import type { ReactNode } from "react";
-import { QuestionType, type CountryGuessQuestion, type LngLat, type Question } from "@/api/types";
+import { GameMode, type CountryGuessQuestion, type LngLat, type Question } from "@/api/types";
 import type { WorldMapDisplay } from "@meridiani/components";
 import { gameText } from "./gameText";
 
-export const GAME_MODES = [
+export const GAME_MODES: GameMode[] = [
   {
     id: 1,
     kind: "map",
-    ...gameText.modes.capitalCities,
-    type: QuestionType.CAPITALS,
     display: { country: true },
-  },
-  // id določa lestvico, zato novi načini dobijo nove številke, vrstni red pa določa meni
-  {
-    id: 4,
-    kind: "map",
-    ...gameText.modes.cities,
-    type: QuestionType.CITIES,
-    display: { country: true },
+    preset: { category: "countries", regions: [] },
+    ...gameText.modes.countries,
   },
   {
     id: 2,
     kind: "map",
-    ...gameText.modes.countriesAndRegions,
-    type: QuestionType.COUNTRIES,
-    display: { city: true },
-  },
-  {
-    id: 5,
-    kind: "map",
-    ...gameText.modes.rivers,
-    type: QuestionType.RIVERS,
     display: { country: true },
+    preset: { category: "capitals", regions: ["europe"] },
+    ...gameText.modes.europeanCapitals,
   },
   {
     id: 3,
-    kind: "countryGuess",
-    ...gameText.modes.guessCountry,
-    display: {},
+    kind: "map",
+    display: { city: true },
+    preset: { category: "countries", regions: [] },
+    ...gameText.modes.todo1,
   },
-] satisfies ({
-  id: number;
-  name: string;
-  description: string;
-  icon: string;
-  display: WorldMapDisplay;
-} & ({ kind: "map"; type: QuestionType } | { kind: "countryGuess" }))[];
+  {
+    id: 4,
+    kind: "map",
+    display: { country: true },
+    preset: { category: "rivers", regions: ["slovenia"] },
+    ...gameText.modes.todo2,
+  },
+  {
+    id: 5,
+    kind: "countryGuess",
+    display: {},
+    preset: { category: "countries", regions: ["europe"] },
+    ...gameText.modes.guessCountry,
+  },
+];
 
-export type GameMode = (typeof GAME_MODES)[number];
 export type GamePhase = "ready" | "selecting" | "started" | "paused" | "completed";
 
 export type QuestionResult = {

@@ -5,7 +5,7 @@ import type {
   LngLat,
   Question,
   QuestionAnswerFeedback,
-  QuestionType,
+  ChallengeGameType,
 } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -44,13 +44,11 @@ const isLeaderboardEntry = (value: unknown): value is LeaderboardEntry =>
   typeof value.rank === 'number' &&
   Number.isFinite(value.rank);
 
-export const checkQuestionAnswer = async (
-  checkQuestionAnswer: CheckQuestionAnswer,
-): Promise<QuestionAnswerFeedback> => {
-  const data = await requestJson('/questions/check', {
+const postAnswer = async (path: string, body: unknown): Promise<QuestionAnswerFeedback> => {
+  const data = await requestJson(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(checkQuestionAnswer),
+    body: JSON.stringify(body),
   });
 
   if (
@@ -79,7 +77,21 @@ export const checkQuestionAnswer = async (
   };
 };
 
-export const getQuestionsForType = async (type: QuestionType): Promise<Question[]> => {
+export const checkQuestionAnswer = (answer: CheckQuestionAnswer) => postAnswer('/questions/check', answer);
+
+export const checkChallengeAnswer = (answer: { geoObjectId: string; answer: LngLat }) => postAnswer('/challenges/check', answer);
+
+export const getChallengeQuestions = async (type: string, regions: string[]): Promise<Question[]> => {
+  const data = await requestJson(`/challenges?${new URLSearchParams({ type, regions: regions.join(',') })}`);
+
+  if (!Array.isArray(data) || !data.every(isQuestion)) {
+    throw new TypeError('Invalid challenge questions returned by the API');
+  }
+
+  return data;
+};
+
+export const getQuestionsForType = async (type: ChallengeGameType): Promise<Question[]> => {
   const query = new URLSearchParams({ type });
   const data = await requestJson(`/questions?${query}`);
 
