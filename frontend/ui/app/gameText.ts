@@ -266,6 +266,7 @@ export const gameText = {
     questionLabel: (current: number, total: number) => `VPRAŠANJE ${current} OD ${total}`,
     mapHint: 'Klikni na zemljevid, da izbereš odgovor.',
     mapAnswer: 'Odgovor na zemljevidu',
+    correctAnswersLabel: 'Pravilni odgovori',
     correct: 'Pravilno!',
     partiallyCorrect: 'Blizu — odgovor je delno pravilen.',
     incorrect: 'Tokrat ni bilo pravilno.',
