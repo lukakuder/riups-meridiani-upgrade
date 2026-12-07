@@ -134,7 +134,7 @@ export const countries: (NewGeoObject & { categories: Category[] })[] = [
     { id: "maroko", name: "Maroko", categories: ["country", "africa"], geometry: countryGeometry("Morocco") },
     { id: "mozambik", name: "Mozambik", categories: ["country", "africa"], geometry: countryGeometry("Mozambique") },
     { id: "namibija", name: "Namibija", categories: ["country", "africa"], geometry: countryGeometry("Namibia") },
-    { id: "niger", name: "Niger", categories: ["country", "africa"], geometry: countryGeometry("Niger") },
+    { id: "reka-niger", name: "Niger", categories: ["country", "africa"], geometry: countryGeometry("Niger") },
     { id: "nigerija", name: "Nigerija", categories: ["country", "africa"], geometry: countryGeometry("Nigeria") },
     { id: "ruanda", name: "Ruanda", categories: ["country", "africa"], geometry: countryGeometry("Rwanda") },
     { id: "sao-tome-in-principe", name: "Sao Tome in Principe", categories: ["country", "island", "africa"], geometry: countryGeometry("São Tomé and Principe") },
