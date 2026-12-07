@@ -166,9 +166,7 @@ function ChallengePlayer({ challengeId, title, onExit }: ChallengePlayerProps) {
         const feedback =
           mapAnswer.correctness === 'yes'
             ? 'correct'
-            : mapAnswer.correctness === 'partially'
-              ? 'close'
-              : 'incorrect';
+            : 'incorrect';
         const guess = selectedMarker.current?.getLngLat();
         if (guess) {
           mapRef.current?.addDottedLine(guess, new MapLngLat(mapAnswer.nearestPoint.lng, mapAnswer.nearestPoint.lat));
@@ -303,12 +301,7 @@ function ChallengePlayer({ challengeId, title, onExit }: ChallengePlayerProps) {
                     <p className={styles.result}>
                       {submittedAnswer.result.correctness === 'yes'
                         ? gameText.challengePlayer.correct
-                        : submittedAnswer.result.correctness === 'partially'
-                          ? gameText.challengePlayer.partiallyCorrect
-                          : gameText.challengePlayer.incorrect}
-                      {' · '}{gameText.challengePlayer.correctLocation(submittedAnswer.result.locationName)}
-                      {' · '}
-                      {gameText.challengePlayer.points(submittedAnswer.result.points)}
+                        : gameText.challengePlayer.incorrect}
                       {' · '}
                       {gameText.challengePlayer.distance(submittedAnswer.result.distanceKm)}
                     </p>
