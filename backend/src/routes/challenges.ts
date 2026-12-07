@@ -1,10 +1,11 @@
 import { and, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Router } from "express";
 import type { Geometry, Point } from "geojson";
+import { requireAuth } from "../auth.js";
 import { isAcceptedCountryName } from "../countryGuess.js";
 import { db } from "../db/index.js";
-import { pointInArea } from "../geometry.js";
 import {
+  categories,
   challengeQuestionAcceptedAnswers,
   challengeQuestionOptions,
   challengeQuestions,
@@ -12,9 +13,16 @@ import {
   follows,
   geoObjectCategories,
   geoObjects,
+  guessCountries,
+  presetCategories,
+  presets,
+  QUESTION_KINDS,
+  type QuestionKind,
 } from "../db/schema.js";
-import { requireAuth } from "../auth.js";
+import { pointInArea } from "../geometry.js";
 import { scoreAnswer, type LngLat } from "../scoring.js";
+import { buildChallenge } from "./challenges/index.js";
+import type { Filter } from "./challenges/types.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_QUESTIONS = 100;
@@ -365,40 +373,63 @@ const readRouteId = (value: string | string[] | undefined) =>
 
 export const challengesRouter = Router();
 
-const hasCategory = (categoryIds: string[]) =>
-  inArray(
-    geoObjects.id,
-    db
-      .select({ id: geoObjectCategories.geoObjectId })
-      .from(geoObjectCategories)
-      .where(inArray(geoObjectCategories.categoryId, categoryIds)),
-  );
 
-// ?type=city&regions=europe,asia (regions je neobvezen, brez njega je cel svet)
+const QUESTIONS_PER_CHALLENGE = 10;
+const MAX_ANSWER_LENGTH = 100;
+
+const parseList = (value: unknown) =>
+  String(value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+// Neznane vrste se preskočijo; brez veljavne vrste so vprašanja na zemljevidu
+const parseKinds = (value: unknown): QuestionKind[] => {
+  const kinds = parseList(value).filter((kind): kind is QuestionKind =>
+    (QUESTION_KINDS as readonly string[]).includes(kind),
+  );
+  return kinds.length > 0 ? kinds : ["map"];
+};
+
+const readQueryFilter = (query: Record<string, unknown>): Filter => ({
+  types: parseList(query.types ?? query.type),
+  regions: parseList(query.regions),
+  kinds: parseKinds(query.kinds),
+  limit: QUESTIONS_PER_CHALLENGE,
+});
+
+const loadPresetFilter = async (presetId: string): Promise<Filter | null> => {
+  const [preset] = await db.select({ kinds: presets.kinds }).from(presets).where(eq(presets.id, presetId));
+  if (!preset) return null;
+
+  const links = await db
+    .select({ id: categories.id, kind: categories.kind })
+    .from(presetCategories)
+    .innerJoin(categories, eq(presetCategories.categoryId, categories.id))
+    .where(eq(presetCategories.presetId, presetId));
+
+  return {
+    types: links.filter((c) => c.kind === "type").map((c) => c.id),
+    regions: links.filter((c) => c.kind === "region").map((c) => c.id),
+    kinds: preset.kinds,
+    limit: QUESTIONS_PER_CHALLENGE,
+  };
+};
+
+// ?preset=preset-1  ALI  ?types=capital,city&regions=europe&kinds=map
+
 challengesRouter.get("/", async (req, res) => {
-  const type = String(req.query.type ?? "");
-  const regions = String(req.query.regions ?? "").split(",").filter(Boolean);
-  if (!type) {
-    res.status(400).json({ error: "Parameter type je obvezen" });
+  const presetId = typeof req.query.preset === "string" ? req.query.preset : "";
+  const filter = presetId ? await loadPresetFilter(presetId) : readQueryFilter(req.query);
+  if (!filter) {
+    res.status(404).json({ error: `Prednastavitev ${presetId} ne obstaja` });
     return;
   }
-
-  const objects = await db
-    .select({ id: geoObjects.id, name: geoObjects.name })
-    .from(geoObjects)
-    .where(and(hasCategory([type]), regions.length ? hasCategory(regions) : undefined))
-    .orderBy(sql`random()`)
-    .limit(10);
-
-  res.json(
-    objects.map(({ id, name }, index) => ({
-      id: index + 1,
-      geoObjectId: id,
-      prompt: `Poišči: ${name}`,
-      hint: "",
-      fact: "",
-    })),
-  );
+  if (filter.types.length === 0) {
+    res.status(400).json({ error: "Izziv mora imeti vsaj en tip" });
+    return;
+  }
+  res.json(await buildChallenge(filter));
 });
 
 challengesRouter.post("/check", async (req, res) => {
@@ -419,6 +450,48 @@ challengesRouter.post("/check", async (req, res) => {
 
   const score = scoreAnswer(answer, object.geometry);
   res.json({ correctAnswer: score.nearestPoint, geometry: object.geometry, locationName: object.name, ...score });
+});
+
+const findCountry = async (countryId: number) => {
+  const [country] = await db
+    .select({ name: guessCountries.name, aliases: guessCountries.aliases })
+    .from(guessCountries)
+    .where(eq(guessCountries.id, countryId));
+  return country;
+};
+
+challengesRouter.post("/check-name", async (req, res) => {
+  const { countryId, answer } = (req.body ?? {}) as Record<string, unknown>;
+  if (!Number.isInteger(countryId) || typeof answer !== "string" || !answer.trim() || answer.length > MAX_ANSWER_LENGTH) {
+    res.status(400).json({ error: "Telo zahteve mora vsebovati countryId in neprazen answer" });
+    return;
+  }
+
+  const country = await findCountry(countryId as number);
+  if (!country) {
+    res.status(404).json({ error: `Država ${countryId} ne obstaja` });
+    return;
+  }
+
+  const isCorrect = isAcceptedCountryName(answer, [country.name, ...country.aliases]);
+  // Pravilnega imena ne razkrije, sicer bi ga igralec dobil z vsakim napačnim odgovorom
+  res.json({ isCorrect, correctAnswer: isCorrect ? country.name : null });
+});
+
+challengesRouter.post("/skip-name", async (req, res) => {
+  const { countryId } = (req.body ?? {}) as Record<string, unknown>;
+  if (!Number.isInteger(countryId)) {
+    res.status(400).json({ error: "Telo zahteve mora vsebovati countryId" });
+    return;
+  }
+
+  const country = await findCountry(countryId as number);
+  if (!country) {
+    res.status(404).json({ error: `Država ${countryId} ne obstaja` });
+    return;
+  }
+
+  res.json({ isCorrect: false, correctAnswer: country.name });
 });
 
 challengesRouter.use(requireAuth);

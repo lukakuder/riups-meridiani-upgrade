@@ -26,6 +26,7 @@ import {
   TextAnswerPanel,
   Modal,
 } from '@meridiani/components';
+
 import type {
   LeaderboardContent,
   LeaderboardEntry as ComponentLeaderboardEntry,
@@ -39,6 +40,7 @@ import {
   resumeCountryGuessGame,
   skipCountry,
 } from '@/services/countryGuessService';
+import { getPresets } from '@/api/presets';
 import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/services/questionsService';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
 import { GAME_MODES, type GamePhase, type QuestionResult, useGame } from './useGame';
@@ -51,12 +53,18 @@ import styles from './page.module.css';
 import { checkMultipleChoiceAnswer } from '@/api/multipleChoiceQuestions';
 import { checkTextAnswer } from '@/api/textAnswerQuestions';
 import { getQuizQuestions, type QuizQuestion } from '@/api/quizQuestions';
-import type { GameMode, LngLat, Question } from '@/api/types';
-import type { ChallengeSummary } from '@/api/challengesService';
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
+import {
+  checkChallengeAnswer,
+  checkNameAnswer,
+  getChallengeQuestions,
+  getPresetQuestions,
+  skipNameQuestion,
+} from '@/api/apiQuestionsService';
+import type { GameMode, LngLat, Preset, Question } from '@/api/types';
+import type { ChallengeSummary } from '@/api/challengesService';
 import ChallengePlayer from './ChallengePlayer';
 import FollowingPanel from './FollowingPanel';
-import { checkChallengeAnswer, getChallengeQuestions } from '@/api/apiQuestionsService';
 setWorkerUrl('maplibre-gl-worker.mjs');
 
 import {
@@ -89,6 +97,11 @@ const pointsPerCountryHit = 1;
 const STOPWATCH_INTERVAL_MS = 100;
 const DEFAULT_DISPLAY: WorldMapDisplay = { country: true };
 
+const displayForType = (typeId?: string): WorldMapDisplay =>
+  typeId === 'country' ? { city: true } : DEFAULT_DISPLAY;
+
+const MAX_CARDS = 6;
+
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : gameText.errors.unknown);
 
 function Game() {
@@ -112,6 +125,23 @@ function Game() {
   const [playingChallenge, setPlayingChallenge] = useState<ChallengeSummary | null>(null);
 
   const [isCustomChallengeOpen, setIsCustomChallengeOpen] = useState(false);
+
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [presetSearch, setPresetSearch] = useState('');
+  const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timeout = setTimeout(() => {
+      getPresets(presetSearch.trim())
+        .then((result) => { if (!cancelled) setPresets(result); })
+        .catch((error: unknown) => {
+          if (!cancelled) dispatch({ type: 'error', message: gameText.presets.loadError(errorMessage(error)) });
+        });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timeout); };
+  }, [presetSearch, dispatch]);
+
   const [challengeRegion, setChallengeRegion] = useState<ChallengeRegion | null>(null);
   const [challengeContinents, setChallengeContinents] = useState<Continent[]>([]);
   const [challengeGameType, setChallengeGameType] = useState<ChallengeGameType | null>(null);
@@ -161,13 +191,17 @@ function Game() {
   const isQuizComplete = game.phase === 'completed';
   const isPaused = game.phase === 'paused';
   const isModalOpen = game.phase === 'selecting' || isPaused;
-  const isCountryGuess = game.activeMode?.kind === 'countryGuess';
-  const isCountryGuessRunning = isCountryGuess && game.phase === 'started';
-  const highlightedCountries =
-    (isCountryGuessRunning || (isCountryGuess && isPaused)) && currentQuestion && 'mapCountries' in currentQuestion
-      ? currentQuestion.mapCountries
-      : null;
-  const lastResult = game.questionResults[game.questionResults.length - 1];
+const isCountryGuess = game.activeMode?.kind === 'countryGuess';
+const isCountryGuessRunning = isCountryGuess && game.phase === 'started';
+// Vprašanje "vpiši ime države" znotraj mešane igre; samostojna igra ima svojo sejo
+const isNameQuestion = !isCountryGuess && currentQuestion?.kind === 'name';
+const isNameRunning = isNameQuestion && game.phase === 'started';
+const showsHighlight =
+  isCountryGuessRunning || (isCountryGuess && isPaused) || isNameRunning || (isNameQuestion && isPaused);
+const highlightedCountries = showsHighlight ? (currentQuestion?.mapCountries ?? null) : null;
+const lastResult = game.questionResults[game.questionResults.length - 1];
+// Prejšnji rezultat se pokaže le, če je bilo prejšnje vprašanje tudi z vpisom imena
+const showPreviousResult = isCountryGuess || game.questions[game.questionIndex - 1]?.kind === 'name';
   const notices = [mapError, activeLeaderboardError, game.error].filter(
     (notice): notice is string => notice !== null,
   );
@@ -265,21 +299,6 @@ function Game() {
     }
   };
 
-  const startPredeterminedQuiz = async (mode: GameMode) => {
-    if (game.loadingModeId !== null) return;
-
-    const loader =
-      mode.kind === "map" && mode.preset
-        ? () =>
-            getChallengeQuestions(
-              CHALLENGE_TYPE_CATEGORIES[mode.preset!.category],
-              mode.preset!.regions ?? [],
-            )
-        : undefined;
-
-    await selectMode(mode, loader);
-  };
-
 
   const selectMapLocation = (data: WorldMapClickEvent) => {
     if (isQuizMapQuestion) {
@@ -291,7 +310,7 @@ function Game() {
       setQuizCoordinates({ lng: data.lngLat.lng, lat: data.lngLat.lat });
       return;
     }
-    if (game.phase !== 'started' || isCountryGuess || isAnswerSubmitted || checkingAnswer.current) {
+    if (game.phase !== 'started' || isCountryGuess || isNameQuestion || isAnswerSubmitted || checkingAnswer.current) {
       return;
     }
     const coordinates = { lng: data.lngLat.lng, lat: data.lngLat.lat };
@@ -501,6 +520,59 @@ function Game() {
     }
   };
 
+  const answerNameQuestion = async (answer?: string) => {
+  if (
+    game.phase !== 'started' ||
+    currentQuestion?.kind !== 'name' ||
+    currentQuestion.countryId === undefined ||
+    checkingAnswer.current
+  ) {
+    return;
+  }
+
+  checkingAnswer.current = true;
+  const requestId = ++answerRequestId.current;
+  dispatch({ type: 'error', message: null });
+  try {
+    const result = answer
+      ? await checkNameAnswer(currentQuestion.countryId, answer)
+      : await skipNameQuestion(currentQuestion.countryId);
+    if (requestId !== answerRequestId.current) return;
+
+    // Napačen poskus ne konča vprašanja; igralec lahko poskuša znova ali gre naprej
+    if (answer && !result.isCorrect) {
+      dispatch({ type: 'wrongGuess', answer });
+      return;
+    }
+
+    dispatch({
+      type: 'submitAnswer',
+      feedback: result.isCorrect ? 'correct' : 'incorrect',
+      result: {
+        prompt: currentQuestion.prompt,
+        submittedAnswer: answer ?? '',
+        correctAnswer: result.correctAnswer ?? '',
+        isCorrect: result.isCorrect,
+        pointsEarned: result.isCorrect ? maxPointsPerQuestion : 0,
+        quality: result.isCorrect ? 'good' : 'bad',
+      },
+    });
+    if (game.questionIndex === game.questions.length - 1) {
+      dispatch({ type: 'phase', phase: 'completed' });
+    } else {
+      dispatch({ type: 'nextQuestion' });
+    }
+  } catch (error) {
+    if (requestId === answerRequestId.current) {
+      dispatch({ type: 'error', message: gameText.errors.checkAnswer(errorMessage(error)) });
+    }
+  } finally {
+    if (requestId === answerRequestId.current) {
+      checkingAnswer.current = false;
+    }
+  }
+};
+
   const finishCountryGuess = async () => {
     const gameId = game.countryGuessGameId;
     if (!gameId || checkingAnswer.current) return;
@@ -616,6 +688,25 @@ function Game() {
     closeCustomChallenge();
   };
 
+  const startPreset = async (preset: Preset) => {
+    const typeId = preset.categories.find((category) => category.kind === 'type')?.id;
+    setLoadingPresetId(preset.id);
+    await selectMode(
+      {
+        ...GAME_MODES[0],
+        name: preset.name,
+        description: preset.description,
+        icon: preset.icon,
+        display: displayForType(typeId),
+      } as GameMode,
+      () => getPresetQuestions(preset.id),
+    );
+    setLoadingPresetId(null);
+  };
+
+  const extraCards = 1;
+  const visiblePresets = presets.slice(0, Math.max(MAX_CARDS - extraCards, 0));
+
   return (
     <main className={styles.shell}>
       <div className={styles.map}>
@@ -724,7 +815,7 @@ function Game() {
           {isAnswerSubmitted && !isCountryGuess && (
             <PointsAward points={game.questionResults[game.questionIndex].pointsEarned} />
           )}
-          {isCountryGuessRunning && currentQuestion && (
+          {(isCountryGuessRunning || isNameRunning) && currentQuestion &&(
             <FloatingPanel position="left-center" mobilePosition="bottom-center">
               <CountryGuessPanel
                 key={currentQuestion.id}
@@ -736,19 +827,20 @@ function Game() {
                 wrongAnswer={game.selectedAnswer}
                 wrongAnswerMessage={gameText.countryGuess.wrongAnswer}
                 previousResult={
-                  lastResult && {
-                    isCorrect: lastResult.isCorrect,
-                    message: lastResult.isCorrect
-                      ? gameText.countryGuess.previousCorrect(String(lastResult.correctAnswer))
-                      : gameText.countryGuess.previousSkipped(String(lastResult.correctAnswer)),
+                  showPreviousResult && 
+                  lastResult 
+                    ? { isCorrect: lastResult.isCorrect, message: lastResult.isCorrect 
+                      ? gameText.countryGuess.previousCorrect(String(lastResult.correctAnswer)) 
+                      : gameText.countryGuess.previousSkipped(String(lastResult.correctAnswer)) 
+                    } 
+                    : undefined
                   }
-                }
-                onSubmit={(answer) => void answerCountryGuess(answer)}
-                onSkip={() => void answerCountryGuess()}
+                onSubmit={(answer) => void (isCountryGuess ? answerCountryGuess(answer) : answerNameQuestion(answer))}
+                onSkip={() => void (isCountryGuess ? answerCountryGuess() : answerNameQuestion())}
               />
             </FloatingPanel>
           )}
-          {gameState === 'started' && !isCountryGuess && (
+          {gameState === 'started' && !isCountryGuess && !isNameQuestion && (
             <FloatingPanel position="left-center" mobilePosition="bottom-center">
               <QuestionPanel
                 question={currentQuestion}
@@ -826,17 +918,28 @@ function Game() {
       >
         {!game.activeMode && (
           <>
-            {GAME_MODES.map((mode) => (
-              <Card key={mode.id} onClick={() => void startPredeterminedQuiz(mode)}>
-                <span className={styles.cardIcon}>{mode.icon}</span>
-                <span className={styles.cardTitle}>{mode.name}</span>
-                <span className={styles.cardDescription}>{mode.description}</span>
+            <input
+              className={styles.presetSearch}
+              type="search"
+              value={presetSearch}
+              onChange={(event) => setPresetSearch(event.target.value)}
+              aria-label={gameText.presets.searchLabel}
+              placeholder={gameText.presets.searchPlaceholder}
+            />
+            
+            {visiblePresets.map((preset) => (
+              <Card key={preset.id} onClick={() => void startPreset(preset)}>
+                <span className={styles.cardIcon}>{preset.icon}</span>
+                <span className={styles.cardTitle}>{preset.name}</span>
+                <span className={styles.cardDescription}>{preset.description}</span>
+
                 <span className={styles.cardAction}>
-                  {game.loadingModeId === mode.id ? gameText.modes.loadingAction : gameText.modes.startAction}
-                  {game.loadingModeId !== mode.id && <span> {gameText.modes.actionArrow}</span>}
+                  {loadingPresetId === preset.id ? gameText.modes.loadingAction : gameText.modes.startAction}
+                  {loadingPresetId !== preset.id && <span> {gameText.modes.actionArrow}</span>}
                 </span>
               </Card>
             ))}
+            {presets.length === 0 && presetSearch && <p className={styles.presetNoResults}>{gameText.presets.noResults}</p>}
 
             <Card key="static-card" onClick={() => setIsCustomChallengeOpen(true)}>
               <span className={styles.cardIcon}>{gameText.modes.customChallenge.icon}</span>

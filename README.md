@@ -45,6 +45,49 @@ Po `git pull` isti ukaz zaženi znova, da se sliki posodobita.
 | `docker compose down` | Ustavi vse, podatki v bazi ostanejo |
 | `docker compose down -v` | Ustavi vse in **izbriše podatke v bazi** |
 
+
+## Dodajanje igralnega načina (preset)
+
+Igralni načini so **preseti**, ki so shranjeni v bazi in jih doda samo razvijalec s seedom. Spreminjanje kode aplikacije ni potrebno.
+
+Preset sestavljajo:
+
+| Polje | Pomen |
+| --- | --- |
+| `id` | Enolična oznaka, npr. `preset-5` |
+| `name`, `description`, `icon` | Besedilo in ikona na kartici |
+| `categories` | Seznam kategorij: **tipi** (`capital`, `city`, `country`, `river`, …) in **regije** (`europe`, `slovenia`, …). Tipi se združujejo z ALI, regije prav tako, med tipi in regijami pa velja IN |
+| `kinds` | Kako se odgovarja: `map` (klik na zemljevid) in `name` (vpiši ime označene države). Če jih je več, so v isti igri pomešani |
+| `shownByDefault` | `true` pokaže karto takoj, `false` jo je mogoče najti samo z iskanjem |
+
+V modalu se hkrati prikaže največ 5 presetov in karta »Generiraj svoj izziv«, ostale najdeš z iskanjem.
+
+### Koraki
+
+1. Odpri seznam presetov v `backend/src/db/seed.ts` in dodaj nov vnos:
+
+   ```ts
+   {
+     id: "preset-6",
+     name: "Evropske reke",
+     description: "Poišči največje evropske reke.",
+     icon: "🌊",
+     shownByDefault: false,
+     kinds: ["map"],
+     categories: ["river", "europe"],
+   }
+   ```
+
+2. Vsaka kategorija mora že obstajati v `categories.ts` (`backend/src/db/seeding/data`). Za nov tip ali novo regijo dodaj vnos tudi tam.
+3. Objekti (države, mesta, reke, …) morajo imeti pri sebi pripisano kategorijo, sicer preset nima iz česa sestaviti vprašanj. Za nov tip dodaj datoteko z objekti v `backend/src/db/seeding/objects`.
+4. Ponovno zaženi z `docker compose up --build --watch`. Seed teče ob vsakem zagonu in preset samodejno posodobi ali doda. Če si preset izbrisal iz seeda, ga ob naslednjem zagonu odstrani tudi iz baze. Migracija ni potrebna, razen če spreminjaš shemo.
+5. Preveri v brskalniku ali z `curl "localhost:8080/api/challenges?preset=preset-6"`.
+
+Napake se pokažejo ob seedu. Primer: linije in območja (npr. `river`) morajo imeti geometrijo, ki ni točka.
+
+Vrsti `choice` in `text` za zdaj nista podprti, ker še ni vprašanj, povezanih s kategorijami.
+
+
 ## Nastavitve
 
 Privzete vrednosti so primerne za razvoj. Če jih želiš spremeniti, jih zapiši v datoteko `.env` v korenu repozitorija.

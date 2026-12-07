@@ -47,6 +47,10 @@ export interface Question {
   fact: string;
   locationName?: string;
   geoObjectId?: string;
+  // Samo v mešanih igrah: vrsta vprašanja in podatki za vpis imena države
+  kind?: 'map' | 'name';
+  countryId?: number;
+  mapCountries?: string[];
 }
 
 export interface CheckQuestionAnswer {
@@ -101,6 +105,12 @@ export interface CountryGuessResult {
     isCorrect: boolean;
   }[];
 }
+export enum QuestionType {
+  CAPITALS = 'capitals',
+  CITIES = 'cities',
+  COUNTRIES = 'countries',
+  RIVERS = 'rivers',
+}
 
 export interface UpdateProfileData {
   email: string;
@@ -146,3 +156,15 @@ export type GameMode = {
   display: WorldMapDisplay;
   preset?: GameModePreset;
 };
+
+export type Preset = {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  shownByDefault: boolean;
+  categories: { id: string; kind: 'type' | 'region' }[];
+};
+
+
+

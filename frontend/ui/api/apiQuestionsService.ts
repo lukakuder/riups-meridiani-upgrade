@@ -114,3 +114,42 @@ export const getLeaderboard = async (
 
   return data;
 };
+
+export const getPresetQuestions = async (presetId: string): Promise<Question[]> => {
+  const data = await requestJson(`/challenges?preset=${encodeURIComponent(presetId)}`);
+
+  if (!Array.isArray(data) || !data.every(isQuestion)) {
+    throw new TypeError('Invalid preset questions returned by the API');
+  }
+
+  return data;
+};
+
+export interface NameAnswerFeedback {
+  isCorrect: boolean;
+  // Strežnik ime razkrije šele, ko je odgovor pravilen ali preskočen
+  correctAnswer: string | null;
+}
+
+const postName = async (path: string, body: unknown): Promise<NameAnswerFeedback> => {
+  const data = await requestJson(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (
+    !isRecord(data) ||
+    typeof data.isCorrect !== 'boolean' ||
+    !(typeof data.correctAnswer === 'string' || data.correctAnswer === null)
+  ) {
+    throw new TypeError('Invalid name answer feedback returned by the API');
+  }
+
+  return { isCorrect: data.isCorrect, correctAnswer: data.correctAnswer };
+};
+
+export const checkNameAnswer = (countryId: number, answer: string) =>
+  postName('/challenges/check-name', { countryId, answer });
+
+export const skipNameQuestion = (countryId: number) => postName('/challenges/skip-name', { countryId });

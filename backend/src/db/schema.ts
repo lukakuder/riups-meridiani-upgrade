@@ -168,6 +168,35 @@ export const textAnswerQuestions = pgTable("text_answer_questions", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "cascade" }),
 });
 
+
+export const presetCategories = pgTable(
+  "preset_categories",
+  {
+    presetId: text("preset_id")
+      .notNull()
+      .references(() => presets.id, { onDelete: "cascade" }),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.presetId, t.categoryId] }),
+    index("preset_categories_category_idx").on(t.categoryId),
+  ],
+);
+
+export const presets = pgTable("presets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  shownByDefault: boolean("shown_by_default").notNull().default(false),
+  kinds: text("kinds").array().$type<QuestionKind[]>().notNull().default(sql`'{map}'::text[]`),
+  icon: text("icon").notNull().default("🗺️"),
+});
+
+export const QUESTION_KINDS = ["map", "choice", "text", "name"] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+
 export const challengeQuestionType = pgEnum("challenge_question_type", ["map_click", "choice", "text"]);
 
 export const challenges = pgTable(
@@ -257,5 +286,8 @@ export type NewGuessCountry = typeof guessCountries.$inferInsert;
 export type NewGeoObject = typeof geoObjects.$inferInsert;
 export type NewMultipleChoiceQuestion = typeof multipleChoiceQuestions.$inferInsert;
 export type NewTextAnswerQuestion = typeof textAnswerQuestions.$inferInsert;
+export type NewPreset = typeof presets.$inferInsert;
+export type NewPresetCategory = typeof presetCategories.$inferInsert;
 export type NewChallenge = typeof challenges.$inferInsert;
 export type NewChallengeQuestion = typeof challengeQuestions.$inferInsert;
+
