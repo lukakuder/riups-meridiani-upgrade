@@ -127,3 +127,19 @@ export const line = (...coordinates: [number, number][]): LineString => ({
   type: "LineString",
   coordinates,
 });
+
+export const polygon = (coordinates: [number, number][]): Polygon => {
+  if (coordinates.length === 0) {
+    return { type: "Polygon", coordinates: [[]] };
+  }
+  const ring = [...coordinates];
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  
+  // GeoJSON zahteva, da sta prva in zadnja točka enaki (zaprt obroč)
+  if (first[0] !== last[0] || first[1] !== last[1]) {
+    ring.push([first[0], first[1]]);
+  }
+  
+  return { type: "Polygon", coordinates: [ring] };
+};
