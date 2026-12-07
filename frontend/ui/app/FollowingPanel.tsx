@@ -81,8 +81,13 @@ function FollowingPanel({
   if (!user) return null;
 
   const toggleFollow = async (target: FoundUser) => {
-    await (target.isFollowing ? unfollowUser(target.id) : followUser(target.id));
-    setResults(await searchUsers(query));
+    if (target.isFollowing) {
+      await unfollowUser(target.id);
+      setResults(await searchUsers(searchText));
+    } else {
+      await followUser(target.id);
+      setQuery('');
+    }
     setFollowing(await getFollowing());
   };
 
