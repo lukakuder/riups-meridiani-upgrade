@@ -82,7 +82,6 @@
   white-space: nowrap;
   border-radius: 1.375rem;
   transition:
-    width 180ms ease,
     max-width 180ms ease,
     background-color 140ms;
 }
@@ -100,8 +99,7 @@
 
 .hoverLabel:hover,
 .hoverLabel:focus-visible {
-  width: 10.5rem;
-  max-width: 10.5rem;
+  max-width: calc(100vw - 2rem);
   border-radius: 1.375rem;
   transform: none;
 }

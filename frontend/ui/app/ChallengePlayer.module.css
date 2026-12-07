@@ -11,6 +11,10 @@
   inset: 0;
 }
 
+.pauseOverlay {
+  z-index: 30;
+}
+
 .gameControls {
   display: flex;
   align-items: center;

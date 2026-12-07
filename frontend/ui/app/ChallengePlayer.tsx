@@ -361,6 +361,7 @@ function ChallengePlayer({ challengeId, title, onExit }: ChallengePlayerProps) {
       )}
       <CardsModal
         isOpen={isPaused}
+        overlayClassName={styles.pauseOverlay}
         eyebrow={gameText.controls.pausedEyebrow}
         title={gameText.controls.pausedTitle}
         description={gameText.controls.pausedDescription}
