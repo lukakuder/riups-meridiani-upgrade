@@ -1,5 +1,7 @@
 import type { LngLat } from './types';
 import { requestJson } from './api';
+import { isGeometry } from '@/services/geoJsonService';
+import type { Geometry } from 'geojson';
 
 export type ChallengeQuestionType = 'map_click' | 'choice' | 'text';
 
@@ -43,7 +45,11 @@ export type ChallengePlayQuestion = {
   prompt: string;
   hint: string;
   fact: string;
-  mapContextName: string | null;
+  mapContext: {
+    id: string;
+    name: string;
+    geometry: Geometry;
+  } | null;
   options: string[];
 };
 
@@ -164,13 +170,18 @@ export const getChallengeForPlay = async (challengeId: string): Promise<Challeng
       !isString(value.prompt) ||
       !isString(value.hint) ||
       !isString(value.fact) ||
-      !(value.mapContext === null || isRecord(value.mapContext)) ||
+      !(
+        value.mapContext === null ||
+        (isRecord(value.mapContext) &&
+          isString(value.mapContext.id) &&
+          isString(value.mapContext.name) &&
+          isGeometry(value.mapContext.geometry))
+      ) ||
       !Array.isArray(value.options) ||
       !value.options.every(isString)
     ) {
       throw new TypeError('Invalid playable challenge question returned by the API');
     }
-    const mapContext = value.mapContext;
     return {
       id: value.id,
       position: value.position,
@@ -178,8 +189,7 @@ export const getChallengeForPlay = async (challengeId: string): Promise<Challeng
       prompt: value.prompt,
       hint: value.hint,
       fact: value.fact,
-      mapContextName:
-        isRecord(mapContext) && isString(mapContext.name) ? mapContext.name : null,
+      mapContext: value.mapContext as ChallengePlayQuestion['mapContext'],
       options: value.options,
     };
   });

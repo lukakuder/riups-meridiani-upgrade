@@ -5,6 +5,7 @@ import styles from './TextAnswerPanel.module.css';
 
 export type TextAnswerPanelProps = {
   prompt: ReactNode;
+  questionLabel?: ReactNode;
   isCorrect?: boolean;
   correctAnswer?: string;
   placeholder?: string;
@@ -12,7 +13,7 @@ export type TextAnswerPanelProps = {
   onNext?: () => void;
 };
 
-const TextAnswerPanel = ({ prompt, isCorrect, correctAnswer, placeholder, onSubmit, onNext }: TextAnswerPanelProps) => {
+const TextAnswerPanel = ({ prompt, questionLabel, isCorrect, correctAnswer, placeholder, onSubmit, onNext }: TextAnswerPanelProps) => {
   const [answer, setAnswer] = useState('');
   const submitted = isCorrect !== undefined;
   const trimmedAnswer = answer.trim();
@@ -28,6 +29,7 @@ const TextAnswerPanel = ({ prompt, isCorrect, correctAnswer, placeholder, onSubm
       className={`${questionStyles.panel} ${styles.panel} ${submitted ? (isCorrect ? questionStyles.correct : questionStyles.incorrect) : ''}`}
     >
       <div className={questionStyles.content}>
+        {questionLabel && <span className={questionStyles.eyebrow}>{questionLabel}</span>}
         <h2 className={`${questionStyles.question} ${styles.question}`}>{prompt}</h2>
         {submitted && !isCorrect && (
           <p className={styles.solution}>
