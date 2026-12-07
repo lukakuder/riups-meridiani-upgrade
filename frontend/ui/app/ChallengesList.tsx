@@ -103,9 +103,6 @@ function ChallengesList({ onCreate, onEdit, onPlay }: ChallengesListProps) {
           <span className={styles.emptyIcon} aria-hidden="true">✦</span>
           <h2>{gameText.challengeList.emptyTitle}</h2>
           <p>{gameText.challengeList.emptyDescription}</p>
-          <button type="button" className={styles.create} onClick={onCreate}>
-            {gameText.challengeList.create}
-          </button>
         </div>
       ) : (
         <ul className={styles.items}>

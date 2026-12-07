@@ -6,12 +6,13 @@ import styles from './MultipleChoicePanel.module.css';
 export type MultipleChoicePanelProps = {
     prompt: ReactNode;
     options: string[];
+    questionLabel?: ReactNode;
     correctAnswer?: string;
     onSubmit?: (answer: string) => void;
     onNext?: () => void;
 }
 
-const MultipleChoicePanel = ({ prompt, options, correctAnswer, onSubmit, onNext }: MultipleChoicePanelProps) => {
+const MultipleChoicePanel = ({ prompt, options, questionLabel, correctAnswer, onSubmit, onNext }: MultipleChoicePanelProps) => {
     const [selected, setSelected] = useState<string | null>(null);
     const submitted = correctAnswer !== undefined;
     const isCorrect = submitted && selected === correctAnswer;
@@ -31,6 +32,7 @@ const MultipleChoicePanel = ({ prompt, options, correctAnswer, onSubmit, onNext 
     return (
         <section className={`${questionStyles.panel} ${styles.panel} ${submitted ? (isCorrect ? questionStyles.correct : questionStyles.incorrect) : ''}`}>
             <div className={questionStyles.content}>
+                {questionLabel && <span className={questionStyles.eyebrow}>{questionLabel}</span>}
                 <h2 className={`${questionStyles.question} ${styles.question}`}>{prompt}</h2>
             </div>
             <div className={styles.options} role="radiogroup">
